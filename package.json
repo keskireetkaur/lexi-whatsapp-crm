@@ -1,0 +1,24 @@
+{
+  "name": "lexi-whatsapp-crm",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/api",
+    "test": "npm run test -w apps/api",
+    "typecheck": "npm run typecheck -w apps/api",
+    "build": "npm run build -w apps/api",
+    "db:migrate": "npm run db:migrate -w apps/api",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "backup": "npm run backup -w apps/api",
+    "restore": "npm run restore -w apps/api --",
+    "gen-key": "npm run gen-key -w apps/api",
+    "create-admin": "npm run create-admin -w apps/api",
+    "simulate": "npm run simulate -w apps/api"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,1542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lexi WhatsApp CRM</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --panel: #ffffff; --ink: #111827; --muted: #6b7280; --line: #e5e7eb;
+    --brand: #0f766e; --brand-ink: #ffffff; --in: #ffffff; --out: #d9f5e5;
+    --warn-bg: #fef3c7; --warn-ink: #92400e; --ok-bg: #dcfce7; --ok-ink: #166534; --bad-bg: #fee2e2; --bad-ink: #991b1b;
+    --blue: #2563eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1220; --panel: #111a2c; --ink: #e5e7eb; --muted: #94a3b8; --line: #243049;
+      --in: #1b2740; --out: #0f4a3f; --warn-bg: #3b2f0b; --warn-ink: #fcd34d; --ok-bg: #12351f; --ok-ink: #86efac;
+      --bad-bg: #3f1717; --bad-ink: #fca5a5; --blue: #60a5fa;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  .hidden { display: none !important; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .btn { background: var(--brand); color: var(--brand-ink); border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+  .btn.small { padding: 4px 10px; font-size: 12px; }
+  .btn.danger { background: transparent; color: var(--bad-ink); border: 1px solid var(--bad-ink); font-weight: 500; }
+  .btn.danger:hover:not(:disabled) { background: var(--bad-bg); }
+  input, select, textarea { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+
+  /* login */
+  #login { min-height: 100%; display: grid; place-items: center; padding: 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  #login .card { width: 100%; max-width: 360px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .muted { color: var(--muted); }
+  .error { color: var(--bad-ink); background: var(--bad-bg); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+
+  /* shell */
+  #app { height: 100%; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 16px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); }
+  .badge.live { background: var(--ok-bg); color: var(--ok-ink); }
+  nav { display: flex; gap: 4px; }
+  nav button { background: transparent; border: 0; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 600; }
+  nav button.active { background: var(--bg); color: var(--ink); }
+  .spacer { flex: 1; }
+
+  /* inbox */
+  #inboxView { flex: 1; min-height: 0; display: grid; grid-template-columns: 340px 1fr; grid-template-rows: minmax(0, 1fr); }
+  #listCol { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .filters { padding: 10px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+  .filters .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #convList { overflow-y: auto; flex: 1; }
+  .conv { display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .conv:hover { background: var(--bg); }
+  .conv.sel { background: var(--bg); box-shadow: inset 3px 0 0 var(--brand); }
+  .avatar { flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .conv .main { min-width: 0; flex: 1; }
+  .conv .top { display: flex; justify-content: space-between; gap: 8px; }
+  .conv .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conv .time { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .conv .prev { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conv .meta { display: flex; gap: 6px; align-items: center; margin-top: 3px; font-size: 11px; color: var(--muted); }
+  .unread { background: var(--brand); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 0 7px; margin-left: auto; }
+  .chip { border-radius: 999px; padding: 1px 8px; font-size: 11px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  .chip.needs { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+  .chip.new { background: var(--ok-bg); color: var(--ok-ink); border-color: transparent; }
+  details.demo { border-top: 1px solid var(--line); padding: 8px 10px; background: var(--warn-bg); }
+  details.demo summary { cursor: pointer; font-weight: 700; color: var(--warn-ink); }
+  details.demo .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* thread */
+  #threadCol { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  #empty { margin: auto; text-align: center; color: var(--muted); padding: 20px; }
+  #threadWrap { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  #threadHead { padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; }
+  #threadHead .t { font-weight: 700; }
+  #banner { padding: 8px 16px; font-size: 13px; }
+  #banner.ok { background: var(--ok-bg); color: var(--ok-ink); }
+  #banner.warn { background: var(--warn-bg); color: var(--warn-ink); }
+  #banner.bad { background: var(--bad-bg); color: var(--bad-ink); }
+  #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+  .bubble { max-width: min(560px, 80%); padding: 7px 10px 5px; border-radius: 12px; background: var(--in); border: 1px solid var(--line); word-wrap: break-word; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .bubble.out { align-self: flex-end; background: var(--out); border-color: transparent; }
+  .bubble .foot { display: flex; justify-content: flex-end; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 2px; white-space: normal; }
+  .bubble .by { margin-right: auto; }
+  .tick.read { color: var(--blue); }
+  .tick.failed { color: var(--bad-ink); font-weight: 700; }
+  .retry { border: 1px solid var(--bad-ink); background: transparent; color: var(--bad-ink); border-radius: 6px; font-size: 11px; padding: 0 6px; margin-left: 4px; }
+  .bubble img { display: block; max-width: 100%; border-radius: 8px; margin-bottom: 4px; cursor: zoom-in; }
+  .daysep { align-self: center; font-size: 11px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; margin: 6px 0; }
+  #composer { display: flex; gap: 8px; padding: 10px 16px; background: var(--panel); border-top: 1px solid var(--line); align-items: flex-end; }
+  #composer textarea { resize: none; height: 44px; }
+  #sendError { padding: 0 16px 8px; background: var(--panel); }
+
+  /* internal notes, flags, alerts, notifications */
+  #composeTabs { display: flex; gap: 4px; padding: 6px 16px 0; background: var(--panel); border-top: 1px solid var(--line); }
+  #composeTabs button { border: 0; background: transparent; padding: 4px 10px; border-radius: 6px 6px 0 0; color: var(--muted); font-weight: 600; }
+  #composeTabs button.active { color: var(--ink); background: var(--bg); }
+  #composeTabs.note button.active { background: var(--warn-bg); color: var(--warn-ink); }
+  #noteBox { padding: 8px 16px 10px; background: var(--warn-bg); border-top: 1px solid var(--line); display: grid; gap: 6px; }
+  #noteBox textarea { resize: none; height: 54px; }
+  #noteBox .hint, .noteform .hint { font-size: 11px; color: var(--warn-ink); }
+  #noteBox.hidden { display: none; }
+  #noteBox { position: relative; }
+  #mentionList { position: absolute; left: 16px; bottom: 100%; margin-bottom: 2px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.15); min-width: 220px; max-height: 180px; overflow-y: auto; z-index: 5; }
+  #mentionList button { display: flex; gap: 8px; width: 100%; text-align: left; background: transparent; border: 0; padding: 6px 10px; }
+  #mentionList button:hover, #mentionList button.on { background: var(--bg); }
+  #mentionList .muted { font-size: 12px; }
+  .tagpick { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; }
+  .tagpick label { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 1px 8px; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+  .tagpick label.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .tagpick input { display: none; }
+  .notecard { align-self: stretch; background: var(--warn-bg); color: var(--warn-ink); border: 1px dashed var(--warn-ink); border-radius: 10px; padding: 6px 10px; font-size: 13px; white-space: pre-wrap; }
+  .notecard .nhead { font-size: 11px; font-weight: 700; margin-bottom: 2px; display: flex; gap: 6px; align-items: center; }
+  .notecard .tags { font-size: 11px; margin-top: 3px; }
+  .notecard button, .flagbtn { border: 0; background: transparent; color: inherit; font-size: 11px; text-decoration: underline; padding: 0; }
+  .notecard.flag { align-self: flex-start; max-width: min(560px, 80%); margin-top: -2px; }
+  .notecard.flag.done { opacity: .6; }
+  .bubble.flagged { outline: 2px solid var(--warn-ink); outline-offset: 1px; }
+  .bubble .flagbtn { float: right; margin-left: 8px; opacity: .45; text-decoration: none; font-size: 13px; }
+  .bubble:hover .flagbtn { opacity: 1; }
+  .bubble .flagmark { font-size: 11px; font-weight: 700; color: var(--warn-ink); margin-right: 6px; }
+  .modalback { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .modal { background: var(--panel); border-radius: 12px; padding: 16px; width: min(420px, 100%); display: grid; gap: 8px; }
+  .modal textarea { resize: none; height: 70px; }
+  .alertchip { border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
+  .alertchip.l1 { background: var(--warn-bg); color: var(--warn-ink); }
+  .alertchip.l2 { background: #fed7aa; color: #9a3412; }
+  .alertchip.l3 { background: var(--bad-bg); color: var(--bad-ink); }
+  .conv.alert3 { box-shadow: inset 3px 0 0 var(--bad-ink); }
+  #waitnote { font-size: 12px; font-weight: 600; padding: 3px 16px; }
+  #waitnote.l1 { background: var(--warn-bg); color: var(--warn-ink); }
+  #waitnote.l2 { background: #fed7aa; color: #9a3412; }
+  #waitnote.l3 { background: var(--bad-bg); color: var(--bad-ink); }
+  #bellWrap { position: relative; }
+  #bellBtn { position: relative; }
+  #bellCount { position: absolute; top: -6px; right: -6px; background: var(--bad-ink); color: #fff; border-radius: 999px; font-size: 10px; padding: 0 5px; min-width: 16px; text-align: center; }
+  #notifPanel { position: absolute; right: 0; top: 36px; width: min(360px, 92vw); max-height: 70vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.2); z-index: 40; color: var(--ink); }
+  #notifPanel .nitem { padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  #notifPanel .nitem.unread { background: var(--warn-bg); color: var(--warn-ink); }
+  #notifPanel .nitem .nt { font-weight: 600; }
+  #notifPanel .nitem .nb { font-size: 12px; color: var(--muted); }
+  #notifPanel .nhd { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; font-weight: 700; border-bottom: 1px solid var(--line); }
+
+  /* priority */
+  .pri.medium { background: #e0f2fe; color: #075985; border-color: transparent; }
+  #priNote { font-size: 12px; padding: 3px 16px; background: var(--bg); color: var(--muted); border-bottom: 1px solid var(--line); }
+  .prisel { display: grid; gap: 6px; margin-top: 8px; }
+  .rulegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 12px; margin: 6px 0 10px; }
+  .rulegrid label { font-size: 12px; margin: 0; }
+  .rulegrid input { width: 100%; }
+
+  #typingNote { font-size: 12px; padding: 3px 16px; background: var(--warn-bg); color: var(--warn-ink); font-weight: 600; }
+
+  /* follow-ups */
+  .fu { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  .fu.overdue { box-shadow: inset 3px 0 0 var(--bad-ink); background: var(--bad-bg); }
+  .fu .main { flex: 1; min-width: 200px; }
+  .fu .due { font-size: 12px; font-weight: 600; }
+  .fu.overdue .due { color: var(--bad-ink); }
+  .fu .acts { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .fu .cust { font-weight: 600; cursor: pointer; text-decoration: underline; }
+  #followView { padding: 16px; overflow-y: auto; }
+  #followView .bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  #followView .bar button.on { background: var(--blue); color: #fff; }
+  #fuBadge { background: var(--bad-ink); color: #fff; border-radius: 999px; font-size: 10px; padding: 0 6px; margin-left: 4px; }
+  .fuform { display: grid; gap: 6px; margin-top: 8px; }
+
+  /* numbers */
+  .setsec { display: grid; gap: 16px; align-content: start; }
+  #setNav { display: flex; gap: 6px; flex-wrap: wrap; }
+  #setNav button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 5px 14px; font-weight: 600; cursor: pointer; }
+  #setNav button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .urow { display: grid; grid-template-columns: 1fr 120px auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .urow.off { opacity: .6; }
+  .urow .em { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  @media (max-width: 720px) { .urow { grid-template-columns: 1fr 1fr; } }
+  .kv { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; margin: 8px 0; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  #settingsView { flex: 1; overflow-y: auto; padding: 16px; display: grid; gap: 16px; align-content: start; max-width: 980px; width: 100%; margin: 0 auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .st { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .st.connected { background: var(--ok-bg); color: var(--ok-ink); }
+  .st.pending { background: var(--warn-bg); color: var(--warn-ink); }
+  .st.disconnected { background: var(--bad-bg); color: var(--bad-ink); }
+  code { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; word-break: break-all; }
+  .copyrow { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+  ol.steps { padding-left: 20px; margin: 8px 0 0; }
+  ol.steps li { margin: 6px 0; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; z-index: 10; }
+
+  /* pipeline + customer panel */
+  #pipelineView { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #pipeBar { display: flex; gap: 8px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
+  #pipeBar input, #pipeBar select { width: auto; min-width: 150px; }
+  #board { flex: 1; min-height: 0; overflow: auto; display: flex; gap: 12px; padding: 14px 16px; align-items: flex-start; }
+  .col { flex: none; width: 260px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; max-height: 100%; }
+  .col.over { box-shadow: inset 0 0 0 2px var(--brand); }
+  .col h3 { margin: 0; padding: 10px 12px; font-size: 13px; display: flex; justify-content: space-between; position: sticky; top: 0; }
+  .col .cards { overflow-y: auto; padding: 0 8px 8px; display: grid; gap: 8px; min-height: 40px; }
+  .pc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; cursor: grab; }
+  .pc:hover { border-color: var(--brand); }
+  .pc .n { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+  .pc .s { font-size: 12px; color: var(--muted); }
+  .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .pri { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+  .pri.critical { background: var(--bad-bg); color: var(--bad-ink); border-color: transparent; }
+  .pri.high { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+  #manageWrap { padding: 0 16px 16px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .mrow { display: flex; gap: 6px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .mrow .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .mrow.off .nm { color: var(--muted); text-decoration: line-through; }
+  #panelBack { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 20; }
+  #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: var(--panel); border-left: 1px solid var(--line); z-index: 21; overflow-y: auto; padding: 16px; }
+  #panel h2 { margin: 0 0 2px; font-size: 18px; }
+  #panel .sec { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+  #panel .sec > b { display: block; margin-bottom: 6px; }
+  .xchip { display: inline-flex; gap: 4px; align-items: center; border-radius: 999px; padding: 2px 4px 2px 10px; background: var(--bg); border: 1px solid var(--line); font-size: 12px; }
+  .xchip button { border: 0; background: transparent; color: var(--muted); padding: 0 6px; font-size: 14px; }
+  .hist { font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .filters .checks { display: flex; gap: 14px; }
+  label.chk { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--ink); font-size: 13px; }
+  label.chk input { width: auto; }
+  .conv .who { font-size: 11px; color: var(--muted); }
+  .ownerchip { font-size: 11px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--muted); }
+  @media (max-width: 760px) {
+    #inboxView { grid-template-columns: 1fr; }
+    #inboxView.hasSel #listCol { display: none; }
+    #inboxView:not(.hasSel) #threadCol { display: none; }
+    #backBtn { display: inline-block !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Starts hidden: showLogin() reveals it only once /auth/me says nobody is signed in, so a signed-in user never sees it flash. -->
+<div id="login" class="hidden">
+  <div class="card">
+    <h1>Lexi WhatsApp CRM</h1>
+    <div class="muted">Sign in to see your conversations.</div>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <div id="loginError" class="error hidden"></div>
+    <div style="margin-top:14px"><button class="btn" id="loginBtn" style="width:100%">Sign in</button></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <span class="brand">Lexi WhatsApp CRM</span>
+    <span id="modeBadge" class="badge"></span>
+    <nav>
+      <button id="tabInbox" class="active">Inbox</button>
+      <button id="tabPipeline">Pipeline</button>
+      <button id="tabFollow">Follow-ups<span id="fuBadge" class="hidden"></span></button>
+      <button id="tabSettings">Settings</button>
+    </nav>
+    <span class="spacer"></span>
+    <span id="bellWrap">
+      <button class="btn ghost small" id="bellBtn" title="Notifications">Alerts<span id="bellCount" class="hidden"></span></button>
+      <div id="notifPanel" class="hidden"></div>
+    </span>
+    <span id="who" class="muted"></span>
+  </header>
+
+  <main id="inboxView">
+    <section id="listCol">
+      <div class="filters">
+        <input id="search" type="search" placeholder="Search name or phone">
+        <div class="row">
+          <select id="fNumber"><option value="">All numbers</option></select>
+          <select id="fStatus">
+            <option value="">All statuses</option>
+            <option value="new">New</option>
+            <option value="pending_us">Needs reply</option>
+            <option value="pending_customer">Waiting for customer</option>
+            <option value="resolved">Resolved</option>
+          </select>
+        </div>
+        <div class="checks"><label class="chk"><input type="checkbox" id="fMine"> My clients</label> <label class="chk"><input type="checkbox" id="fAlerts"> Unanswered too long <span id="alertCounts" class="muted"></span></label> <label class="chk"><input type="checkbox" id="fQueue"> Who needs a reply first</label></div>
+      </div>
+      <div id="convList"></div>
+      <details class="demo hidden" id="demoBox">
+        <summary>Demo tools (simulated WhatsApp)</summary>
+        <label>Customer name</label><input id="dName" value="Asha Verma">
+        <div class="row">
+          <div><label>Phone (digits)</label><input id="dPhone" value="919876543210"></div>
+          <div><label>Lexi number ID</label><input id="dNumber" value="test-number-1"></div>
+        </div>
+        <label>Message</label><input id="dText" value="Hi, I would like a demo of Lexi">
+        <div class="row" style="margin-top:8px">
+          <select id="dKind"><option value="text">Text</option><option value="image">Image</option></select>
+          <button class="btn small" id="dSend">Send as customer</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn ghost small" id="dDelivered">Mark my last reply delivered</button>
+          <button class="btn ghost small" id="dRead">Mark my last reply read</button>
+        </div>
+      </details>
+    </section>
+
+    <section id="threadCol">
+      <div id="empty">Select a conversation to start.<br><span class="muted">New customer messages appear on the left automatically.</span></div>
+      <div id="threadWrap" class="hidden">
+        <div id="threadHead">
+          <button class="btn ghost small" id="backBtn" style="display:none">Back</button>
+          <div class="avatar" id="thAvatar"></div>
+          <div><div class="t" id="thName"></div><div class="muted" id="thSub"></div></div>
+          <span class="spacer"></span>
+          <button class="btn ghost small" id="custBtn">Customer</button>
+          <button class="btn ghost small" id="resolveBtn">Mark resolved</button>
+        </div>
+        <div id="banner"></div>
+        <div id="waitnote" class="hidden"></div>
+        <div id="priNote" class="hidden"></div>
+        <div id="messages"></div>
+        <div id="sendError" class="hidden"><div class="error"></div></div>
+        <div id="typingNote" class="hidden"></div>
+        <div id="composeTabs">
+          <button id="tabReply" class="active">Reply to customer</button>
+          <button id="tabNote">Internal note</button>
+        </div>
+        <div id="composer">
+          <textarea id="text" placeholder="Type a reply (Enter to send, Shift+Enter for a new line)"></textarea>
+          <button class="btn" id="sendBtn">Send</button>
+        </div>
+        <div id="noteBox" class="hidden">
+          <div class="hint">Team only. This is never sent to the customer on WhatsApp.</div>
+          <div id="mentionList" class="hidden"></div>
+          <textarea id="noteText" placeholder="Write a note for your team. Type @ and a name to ask a colleague."></textarea>
+          <div id="noteTags"></div>
+          <div><button class="btn small" id="noteBtn">Save note</button></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <main id="pipelineView" class="hidden">
+    <div id="pipeBar">
+      <input id="pSearch" type="search" placeholder="Search name, company or phone">
+      <select id="pNumber"><option value="">All numbers</option></select>
+      <select id="pTag"><option value="">All requirements</option></select>
+      <label class="chk"><input type="checkbox" id="pMine"> My clients</label>
+      <span class="spacer"></span>
+      <button class="btn ghost small hidden" id="manageBtn">Manage stages and tags</button>
+    </div>
+    <div id="board"></div>
+    <div id="manageWrap" class="hidden"></div>
+  </main>
+
+  <div id="panelBack" class="hidden"></div>
+  <aside id="panel" class="hidden"></aside>
+
+  <main id="followView" class="hidden">
+    <div class="bar" id="fuBar"></div>
+    <div id="fuList"></div>
+  </main>
+
+  <main id="settingsView" class="hidden">
+    <div id="setNav">
+      <button id="setBtnGeneral" class="on">General</button>
+      <button id="setBtnNumbers">WhatsApp numbers</button>
+      <button id="setBtnRules" class="hidden">Alerts and priority</button>
+      <button id="setBtnTeam" class="hidden">Team</button>
+    </div>
+
+    <div class="setsec" id="secGeneral">
+      <div class="card">
+        <h1>Your account</h1>
+        <div class="kv"><span>Name</span><b id="acName"></b><span>Email</span><b id="acEmail"></b><span>Role</span><b id="acRole"></b></div>
+        <div class="muted" id="acRoleHelp"></div>
+        <div style="margin-top:12px"><button class="btn ghost" id="logoutBtn">Sign out</button></div>
+      </div>
+      <div class="card">
+        <h1>Your username</h1>
+        <div class="muted">Colleagues type <b>@username</b> in an internal note to ask you something. You get a notification, and the customer never sees it.</div>
+        <label for="unInput">Username</label><input id="unInput" maxlength="30" autocomplete="off" placeholder="e.g. asha">
+        <div id="unMsg" class="muted" style="margin-top:6px"></div>
+        <div style="margin-top:8px"><button class="btn small" id="unSave">Save username</button></div>
+      </div>
+      <div class="card">
+        <h1>Change password</h1>
+        <div class="muted">You stay signed in here. Any other device where you were signed in is signed out.</div>
+        <label for="pwCur">Current password</label><input id="pwCur" type="password" autocomplete="current-password">
+        <label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password">
+        <label for="pwNew2">New password again</label><input id="pwNew2" type="password" autocomplete="new-password">
+        <div id="pwMsg" class="muted" style="margin-top:6px"></div>
+        <div style="margin-top:8px"><button class="btn small" id="pwSave">Change password</button></div>
+      </div>
+      <div class="card">
+        <h1>About this system</h1>
+        <div class="kv"><span>WhatsApp</span><b id="abMode"></b><span>Provider</span><b id="abProvider"></b></div>
+      </div>
+    </div>
+
+    <div class="setsec hidden" id="secTeam">
+      <div class="card">
+        <h1>Team</h1>
+        <div class="muted">Everyone who can sign in. Switching someone off signs them out straight away and keeps all their history.</div>
+        <div id="teamList"></div>
+      </div>
+      <div class="card">
+        <h1>Add a team member</h1>
+        <label for="tmName">Name</label><input id="tmName" autocomplete="off">
+        <label for="tmEmail">Email (their login)</label><input id="tmEmail" type="email" autocomplete="off">
+        <label for="tmRole">Role</label>
+        <select id="tmRole"><option value="agent">Agent</option><option value="manager">Manager</option><option value="admin">Admin</option></select>
+        <label for="tmPass">Temporary password (at least 10 characters)</label><input id="tmPass" type="text" autocomplete="off">
+        <div id="tmMsg" class="muted" style="margin-top:6px"></div>
+        <div style="margin-top:8px"><button class="btn small" id="tmAdd">Add team member</button></div>
+        <div class="muted" style="margin-top:6px">Tell them the password in person. They can change it under Settings, General, and set their @username there.</div>
+      </div>
+    </div>
+
+    <div class="setsec hidden" id="secRules">
+    <div class="card hidden" id="prioCard">
+      <h1>Priority rules</h1>
+      <div class="muted">Each customer's priority (P1 to P4) is worked out from these points and shown with its reason. Managers can override it for a customer.</div>
+      <div id="prioForm"></div>
+      <div id="prioMsg" class="muted" style="margin-top:6px"></div>
+      <div style="margin-top:8px"><button class="btn small" id="prioSave">Save priority rules</button></div>
+    </div>
+
+    <div class="card hidden" id="alertCard">
+      <h1>Unanswered-message alerts</h1>
+      <div class="muted">When a customer message has had no reply for this long, the assigned employee is alerted (level 1), then managers (level 2), then admins (level 3). Replying stops the alerts.</div>
+      <div class="row" style="margin-top:8px">
+        <div><label>Level 1: Reminder (minutes)</label><input id="aL1" type="number" min="1" inputmode="numeric"></div>
+        <div><label>Level 2: Urgent (minutes)</label><input id="aL2" type="number" min="1" inputmode="numeric"></div>
+        <div><label>Level 3: Critical (minutes)</label><input id="aL3" type="number" min="1" inputmode="numeric"></div>
+      </div>
+      <div id="alertMsg" class="muted" style="margin-top:6px"></div>
+      <div style="margin-top:8px"><button class="btn small" id="alertSave">Save thresholds</button></div>
+    </div>
+
+    </div>
+
+    <div class="setsec hidden" id="secNumbers">
+    <div class="card">
+      <h1>WhatsApp numbers</h1>
+      <div class="muted" id="numbersMode"></div>
+      <table style="margin-top:10px">
+        <thead><tr><th>Name</th><th>Phone</th><th>Phone number ID</th><th>Status</th><th>Chats</th><th></th></tr></thead>
+        <tbody id="numbersBody"></tbody>
+      </table>
+      <div id="numbersEmpty" class="muted hidden" style="padding:10px 0">No numbers yet. Connect one below, or a number appears here by itself when its first message arrives.</div>
+    </div>
+
+    <div class="card hidden" id="qrCard">
+      <h1>Link a WhatsApp number</h1>
+      <div class="muted">On the Lexi phone open WhatsApp &rarr; <b>Linked devices</b> &rarr; <b>Link a device</b>, then scan the code shown here. Once linked, everyone on the team sees this number's chats. The phone keeps working as normal.</div>
+      <label>Name (for your team)</label><input id="qLabel" placeholder="e.g. Sales line">
+      <div id="qrMsg" class="hidden"></div>
+      <div style="margin-top:12px"><button class="btn" id="qrLinkBtn">Show QR code</button></div>
+      <div id="qrList" style="margin-top:14px;display:grid;gap:12px"></div>
+    </div>
+
+    <div class="card" id="connectCard">
+      <h1>Connect a number</h1>
+      <div class="muted">Paste the <b>Phone number ID</b> that Meta shows for your number. We check it with WhatsApp before saving.</div>
+      <label>Name (for your team)</label><input id="cLabel" placeholder="e.g. Sales line">
+      <label>Phone number ID (digits)</label><input id="cId" placeholder="e.g. 7794189252778687" inputmode="numeric">
+      <div id="connectMsg" class="hidden"></div>
+      <div style="margin-top:12px"><button class="btn" id="connectBtn">Check and connect</button></div>
+    </div>
+
+    <div class="card" id="setupCard">
+      <h1>Setup for WhatsApp (admin)</h1>
+      <div class="muted">Paste these two values into Meta: WhatsApp &rarr; Configuration &rarr; Webhook.</div>
+      <div class="copyrow"><span style="min-width:110px">Callback URL</span><code id="setupUrl"></code><button class="btn ghost small" data-copy="setupUrl">Copy</button></div>
+      <div class="copyrow"><span style="min-width:110px">Verify token</span><code id="setupToken"></code><button class="btn ghost small" data-copy="setupToken">Copy</button></div>
+      <div class="muted" style="margin-top:6px">The callback URL must be a public https address (for local testing, use a free tunnel such as Cloudflare Tunnel or ngrok). Then subscribe to the <b>messages</b> field.</div>
+    </div>
+    </div>
+  </main>
+</div>
+<div id="toast" class="hidden"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { me: null, info: null, convs: [], selId: null, threadSig: '', numbers: [], tab: 'inbox', team: [], panelExtras: null, notes: [], alerts: {}, alertInfo: null, notifs: [], seenNotif: null, composeMode: 'reply', tagged: {} };
+  var STATUS_LABEL = { 'new': 'New', open: 'Open', pending_us: 'Needs reply', pending_customer: 'Waiting for customer', followup_required: 'Follow-up', resolved: 'Resolved' };
+
+  // ---------- helpers ----------
+  function h(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'class') e.className = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else e.setAttribute(k, attrs[k]);
+    });
+    [].concat(kids === undefined ? [] : kids).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return e;
+  }
+  function api(method, path, body) {
+    return fetch(path, {
+      method: method, credentials: 'same-origin',
+      headers: body ? { 'content-type': 'application/json' } : {},
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (res) {
+      if (res.status === 401 && path.indexOf('/auth/login') !== 0) { showLogin(); throw new Error('Please sign in again'); }
+      if (res.status === 204) return {};
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) { var err = new Error(data.error || ('Request failed (' + res.status + ')')); err.data = data; throw err; }
+        return data;
+      });
+    });
+  }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toast.timer); toast.timer = setTimeout(function () { t.classList.add('hidden'); }, 2500);
+  }
+  function initials(name, phone) {
+    var s = (name || phone || '?').replace(/[^\p{L}\p{N} ]/gu, '').trim();
+    var parts = s.split(/\s+/).filter(Boolean);
+    return ((parts[0] || '?')[0] + (parts.length > 1 ? parts[1][0] : '')).toUpperCase();
+  }
+  function fmtTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso), now = new Date();
+    if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  }
+  function fmtDay(iso) {
+    var d = new Date(iso), now = new Date(), y = new Date(now.getTime() - 864e5);
+    if (d.toDateString() === now.toDateString()) return 'Today';
+    if (d.toDateString() === y.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  function title(c) { return c.customerName || c.customerPhone || 'Unknown customer'; }
+  function ago(iso) {
+    var m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 60) return m + ' minutes ago';
+    var hh = Math.floor(m / 60);
+    if (hh < 48) return hh + ' hours ago';
+    return Math.floor(hh / 24) + ' days ago';
+  }
+  function left(iso) {
+    var ms = new Date(iso).getTime() - Date.now();
+    if (ms <= 0) return '0m';
+    var m = Math.floor(ms / 60000), hh = Math.floor(m / 60);
+    return hh > 0 ? hh + 'h ' + (m % 60) + 'm' : m + 'm';
+  }
+
+  // ---------- login / boot ----------
+  function showLogin() {
+    $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+    clearInterval(boot.timer);
+  }
+  function doLogin() {
+    $('loginError').classList.add('hidden');
+    $('loginBtn').disabled = true;
+    api('POST', '/auth/login', { email: $('email').value.trim(), password: $('password').value })
+      .then(function () { $('password').value = ''; return boot(); })
+      .catch(function (e) { $('loginError').textContent = e.message === 'Request failed (429)' ? 'Too many attempts. Try again in a few minutes.' : e.message; $('loginError').classList.remove('hidden'); })
+      .then(function () { $('loginBtn').disabled = false; });
+  }
+  function boot() {
+    return Promise.all([api('GET', '/auth/me'), api('GET', '/system/info')]).then(function (r) {
+      state.me = r[0].user || r[0]; state.info = r[1];
+      $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+      $('who').textContent = state.me.name + ' (' + state.me.role + ')';
+      var live = state.info.provider !== 'mock';
+      $('modeBadge').textContent = live ? 'LIVE WhatsApp' : 'DEMO: simulated WhatsApp';
+      $('modeBadge').className = 'badge' + (live ? ' live' : '');
+      $('demoBox').classList.toggle('hidden', !(state.info.demoTools && state.me.role === 'admin'));
+      var qr = state.info.provider === 'baileys';
+      ['connectCard', 'setupCard'].forEach(function (id) { $(id).classList.toggle('hidden', qr || state.me.role !== 'admin'); });
+      $('qrCard').classList.toggle('hidden', !qr);
+      switchTab('inbox');
+      clearInterval(boot.timer);
+      boot.timer = setInterval(tick, 4000);
+      clearInterval(boot.qrTimer);
+      boot.qrTimer = setInterval(tickQr, 2500);
+      $('alertCard').classList.toggle('hidden', state.me.role !== 'admin'); $('prioCard').classList.toggle('hidden', state.me.role !== 'admin');
+      state.seenNotif = null; state.notifs = [];
+      return Promise.all([loadTeam(), refreshNumbers(), refreshAlerts(), refreshNotifs()]).then(refreshList);
+    });
+  }
+  function tick() {
+    if (document.hidden) return;
+    refreshNotifs(); refreshFollowBadge(); if (state.tab === 'follow') refreshFollowUps();
+    if (state.tab === 'inbox') { Promise.all([refreshAlerts(), refreshQueue()]).then(function () { refreshList(); if (state.selId) { refreshThread(false); refreshTyping(); } }); }
+    if (state.tab === 'pipeline' && !state.dragging && $('panel').classList.contains('hidden')) refreshPipeline();
+  }
+  function tickQr() {
+    if (document.hidden || state.tab !== 'settings' || state.setSec !== 'numbers' || !state.info || state.info.provider !== 'baileys') return;
+    loadSessions();
+  }
+
+  // ---------- tabs ----------
+  function switchTab(tab) {
+    state.tab = tab;
+    $('inboxView').classList.toggle('hidden', tab !== 'inbox');
+    $('settingsView').classList.toggle('hidden', tab !== 'settings');
+    $('pipelineView').classList.toggle('hidden', tab !== 'pipeline');
+    $('followView').classList.toggle('hidden', tab !== 'follow'); $('tabFollow').classList.toggle('active', tab === 'follow');
+    if (tab === 'follow') { loadTeam().then(refreshFollowUps); }
+    $('tabPipeline').classList.toggle('active', tab === 'pipeline');
+    if (tab === 'pipeline') { loadLists().then(function () { fillPipeFilters(); return refreshPipeline(); }); }
+    $('tabInbox').classList.toggle('active', tab === 'inbox');
+    $('tabSettings').classList.toggle('active', tab === 'settings');
+    if (tab === 'settings') { showSettingsSection(state.setSec || 'general'); }
+  }
+
+  // ---------- inbox list ----------
+  function refreshNumbers() {
+    return api('GET', '/numbers').then(function (d) {
+      state.numbers = d.numbers;
+      var sel = $('fNumber'), cur = sel.value;
+      sel.textContent = '';
+      sel.appendChild(h('option', { value: '' }, 'All numbers'));
+      d.numbers.forEach(function (n) { if (n.status !== 'disconnected') sel.appendChild(h('option', { value: n.id }, n.label)); });
+      sel.value = cur;
+    });
+  }
+  function refreshList() {
+    var qs = new URLSearchParams();
+    if ($('fNumber').value) qs.set('numberId', $('fNumber').value);
+    if ($('fStatus').value) qs.set('status', $('fStatus').value);
+    if ($('search').value.trim()) qs.set('q', $('search').value.trim());
+    if ($('fMine').checked) qs.set('mine', '1');
+    return api('GET', '/conversations?' + qs.toString()).then(function (d) {
+      state.convs = d.conversations; renderList();
+      // a new number may have appeared from a first message
+      if (d.conversations.some(function (c) { return !state.numbers.some(function (n) { return n.id === c.numberId; }); })) refreshNumbers();
+    }).catch(function () {});
+  }
+  function renderList() {
+    var box = $('convList'); box.textContent = '';
+    var onlyAlerts = $('fAlerts').checked;
+    var shown = onlyAlerts ? state.convs.filter(function (c) { return state.alerts[c.id]; }) : state.convs;
+    if ($('fQueue').checked) {
+      shown = shown.filter(function (c) { return state.queue[c.id]; }).sort(function (a, b) { return state.queue[a.id].rank - state.queue[b.id].rank; });
+      if (!shown.length) { box.appendChild(h('div', { class: 'muted', style: 'padding:16px' }, 'Nobody is waiting for a reply.')); return; }
+    } else if (onlyAlerts) shown = shown.slice().sort(function (a, b) { return state.alerts[b.id].level - state.alerts[a.id].level || state.alerts[b.id].minutesWaiting - state.alerts[a.id].minutesWaiting; });
+    if (!shown.length) {
+      if (onlyAlerts) { box.appendChild(h('div', { class: 'muted', style: 'padding:16px' }, 'Nothing is waiting too long. All caught up.')); return; }
+      box.appendChild(h('div', { class: 'muted', style: 'padding:16px' }, 'No conversations yet. Messages appear here as customers write in.'));
+      return;
+    }
+    shown.forEach(function (c) {
+      var al = state.alerts[c.id];
+      var other = c.contactPhone && c.contactPhone !== c.customerPhone ? c.contactPhone + (c.contactLabel ? ' (' + c.contactLabel + ')' : '') : '';
+      var who = [other, c.ownerName ? 'Assigned: ' + c.ownerName : ''].filter(Boolean).join('  \u00b7  ');
+      var chip = c.status === 'new' ? 'chip new' : c.status === 'pending_us' ? 'chip needs' : 'chip';
+      box.appendChild(h('div', { class: 'conv' + (c.id === state.selId ? ' sel' : '') + (al && al.level === 3 ? ' alert3' : ''), onclick: function () { selectConv(c.id); } }, [
+        h('div', { class: 'avatar' }, initials(c.customerName, c.customerPhone)),
+        h('div', { class: 'main' }, [
+          h('div', { class: 'top' }, [h('div', { class: 'name' }, title(c)), h('div', { class: 'time' }, fmtTime(c.lastMessageAt))]),
+          h('div', { class: 'prev' }, (c.lastMessageDirection === 'outbound' ? 'You: ' : '') + (c.lastMessagePreview || '')),
+          who ? h('div', { class: 'who' }, who) : null,
+          h('div', { class: 'meta' }, [h('span', { class: chip }, STATUS_LABEL[c.status] || c.status), h('span', { class: 'pri ' + c.priority, title: c.priorityReason || '' }, PRI_SHORT[c.priority] || ''), al ? h('span', { class: 'alertchip l' + al.level, title: 'No reply for ' + waitText(al.minutesWaiting) }, al.name + ' \u00b7 ' + waitText(al.minutesWaiting)) : null, h('span', {}, c.numberLabel), c.unreadCount > 0 ? h('span', { class: 'unread' }, String(c.unreadCount)) : null])
+        ])
+      ]));
+    });
+  }
+
+  // ---------- thread ----------
+  function selectConv(id) {
+    state.selId = id; state.threadSig = ''; setComposeMode('reply'); $('typingNote').classList.add('hidden');
+    $('sendError').classList.add('hidden');
+    $('inboxView').classList.add('hasSel');
+    renderList(); refreshThread(true);
+  }
+  function tickEl(m) {
+    if (m.direction !== 'outbound') return null;
+    var stale = m.status === 'pending' && Date.now() - new Date(m.sentAt).getTime() > 120000; // the send was interrupted
+    if (m.status === 'failed' || stale) {
+      var why = m.error ? ': ' + (m.error.length > 70 ? m.error.slice(0, 70) + '\u2026' : m.error) : '';
+      return h('span', { class: 'tick failed', title: m.error || 'The message was not sent' }, ['Not sent' + why,
+        h('button', { class: 'retry', title: 'Send this same message again (it will not be duplicated)', onclick: function (ev) { retryMsg(m, ev.target); } }, 'Retry')]);
+    }
+    var map = { pending: 'Sending\u2026', sent: '\u2713 Sent', delivered: '\u2713\u2713 Delivered', read: '\u2713\u2713 Read' };
+    return h('span', { class: 'tick ' + m.status, title: m.status }, map[m.status] || '');
+  }
+  function retryMsg(m, btn) {
+    btn.disabled = true;
+    api('POST', '/messages/' + m.id + '/retry').then(function () { toast('Message sent'); }).catch(function (e) { toast(e.message); })
+      .then(function () { state.threadSig = ''; return Promise.all([refreshThread(false), refreshList()]); });
+  }
+  function bubble(m, flags) {
+    var kids = [];
+    if (flags && flags.length) kids.push(h('span', { class: 'flagmark' }, '\u2691 ' + FLAG_LABEL[flags[0].flag]));
+    kids.push(h('button', { class: 'flagbtn', title: 'Flag this message for your team', onclick: function () { openFlagDialog(m); } }, '\u2691'));
+    if (m.hasMedia && m.type === 'image') {
+      var src = '/messages/' + m.id + '/media';
+      kids.push(h('img', { src: src, alt: m.body || 'image', loading: 'lazy', onclick: function () { window.open(src, '_blank'); } }));
+    } else if (m.hasMedia) {
+      kids.push(h('a', { href: '/messages/' + m.id + '/media', target: '_blank', rel: 'noopener' }, 'Open ' + (m.mediaFilename || m.type)));
+    }
+    if (m.body && !(m.hasMedia && m.type !== 'image' && m.body === m.mediaFilename)) kids.push(document.createTextNode(m.body));
+    var foot = [];
+    if (m.direction === 'outbound') foot.push(h('span', { class: 'by' }, m.sentByName || (m.source === 'echo' ? 'sent from phone' : '')));
+    foot.push(h('span', {}, new Date(m.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+    foot.push(tickEl(m));
+    kids.push(h('div', { class: 'foot' }, foot));
+    return h('div', { class: 'bubble ' + (m.direction === 'outbound' ? 'out' : 'in') + (flags && flags.some(function (f) { return !f.resolvedAt; }) ? ' flagged' : ''), 'data-mid': m.id }, kids);
+  }
+  function refreshThread(forceScroll) {
+    var id = state.selId; if (!id) return Promise.resolve();
+    return Promise.all([api('GET', '/conversations/' + id), api('GET', '/conversations/' + id + '/notes').catch(function () { return { notes: [] }; })]).then(function (rs) {
+      var d = rs[0]; if (id !== state.selId) return;
+      state.notes = rs[1].notes || [];
+      var c = d.conversation; state.selCustomerId = c.customerId;
+      $('empty').classList.add('hidden'); $('threadWrap').classList.remove('hidden');
+      $('thAvatar').textContent = initials(c.customerName, c.customerPhone);
+      $('thName').textContent = title(c);
+      $('thSub').textContent = [c.contactPhone || c.customerPhone, c.contactLabel, c.numberLabel, STATUS_LABEL[c.status] || c.status, c.ownerName ? 'Assigned: ' + c.ownerName : 'Not assigned'].filter(Boolean).join('  \u00b7  ');
+      // banner + composer state
+      var b = $('banner'), canSend = true;
+      if (c.numberStatus === 'disconnected') { b.className = 'bad'; b.textContent = 'This WhatsApp number is disconnected. Replies are paused.'; canSend = false; }
+      else if (!c.hasAddress) { b.className = 'bad'; b.textContent = 'No phone number or WhatsApp address for this customer yet, so we cannot reply.'; canSend = false; }
+      else if (c.windowOpen && !c.windowExpiresAt) { b.className = 'ok'; b.textContent = 'Replying marks this chat as read for everyone.'; }
+      else if (c.windowOpen) { b.className = 'ok'; b.textContent = 'Reply window open. It closes in ' + left(c.windowExpiresAt) + ' unless the customer writes again.'; }
+      else if (!c.lastInboundAt) { b.className = 'warn'; b.textContent = 'This customer has not messaged us yet, so we cannot send a free-form message.'; canSend = false; }
+      else { b.className = 'warn'; b.textContent = 'The customer last wrote ' + ago(c.lastInboundAt) + ' (' + new Date(c.lastInboundAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '). WhatsApp only allows free replies within 24 hours of their last message. You can reply as soon as they write again.'; canSend = false; }
+      var resolved = c.status === 'resolved';
+      $('resolveBtn').textContent = resolved ? 'Reopen' : 'Mark resolved';
+      $('resolveBtn').setAttribute('data-action', resolved ? 'reopen' : 'resolve');
+      $('text').disabled = !canSend; $('sendBtn').disabled = !canSend;
+      // messages (only redraw when something changed)
+      var pn = $('priNote'); pn.className = ''; pn.textContent = (PRI[c.priority] || '') + (c.priorityReason ? ' \u2014 ' + c.priorityReason.replace(/^P\d: /, '') : '');
+      var al = state.alerts[id], wn = $('waitnote');
+      if (al) { wn.className = 'l' + al.level; wn.textContent = al.name + ': no reply to this customer for ' + waitText(al.minutesWaiting); } else { wn.className = 'hidden'; wn.textContent = ''; }
+      var sig = JSON.stringify([d.messages.map(function (m) { return [m.id, m.status, m.body, m.error]; }), state.notes.map(function (n) { return [n.id, n.body, n.resolvedAt, n.mentions.length]; })]);
+      if (sig !== state.threadSig) {
+        state.threadSig = sig;
+        var box = $('messages'), nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+        box.textContent = '';
+        var lastDay = '';
+        var byMsg = {}, free = [];
+        state.notes.forEach(function (n) { if (n.messageId) (byMsg[n.messageId] = byMsg[n.messageId] || []).push(n); else free.push(n); });
+        var items = d.messages.map(function (m) { return { t: new Date(m.sentAt).getTime(), m: m }; })
+          .concat(free.map(function (n) { return { t: new Date(n.createdAt).getTime(), n: n }; })).sort(function (a, b) { return a.t - b.t; });
+        items.forEach(function (it) {
+          var day = fmtDay(new Date(it.t).toISOString());
+          if (day !== lastDay) { box.appendChild(h('div', { class: 'daysep' }, day)); lastDay = day; }
+          if (it.n) { box.appendChild(noteCard(it.n)); return; }
+          box.appendChild(bubble(it.m, byMsg[it.m.id]));
+          (byMsg[it.m.id] || []).forEach(function (n) { box.appendChild(noteCard(n)); });
+        });
+        if (forceScroll || nearBottom) box.scrollTop = box.scrollHeight;
+      }
+      if (c.unreadCount > 0 && state.info.provider !== 'baileys') api('POST', '/conversations/' + id + '/read').then(refreshList).catch(function () {});
+    }).catch(function (e) {
+      if (id === state.selId && /not found/i.test(e.message)) {
+        // the chat's number was disconnected (or the chat is gone): close it
+        state.selId = null; $('threadWrap').classList.add('hidden'); $('empty').classList.remove('hidden'); $('inboxView').classList.remove('hasSel'); refreshList(); return;
+      }
+      if (e.message !== 'Please sign in again') toast(e.message);
+    });
+  }
+  // ---------- internal notes, flags (never sent to the customer) ----------
+  var FLAG_LABEL = { attention: 'Needs attention', clarification: 'Needs clarification', follow_up: 'Follow-up needed', input_needed: 'Input needed' };
+  function waitText(mins) { return mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm'; }
+  function tagPicker(key) {
+    var box = h('div', { class: 'tagpick' }, [h('span', { class: 'muted' }, 'Tag a colleague:')]);
+    state.tagged[key] = {};
+    state.team.filter(function (u) { return u.id !== state.me.id; }).forEach(function (u) {
+      var cb = h('input', { type: 'checkbox' });
+      var lab = h('label', {}, [cb, u.name + (u.username ? ' @' + u.username : '')]);
+      cb.addEventListener('change', function () { state.tagged[key][u.id] = cb.checked; lab.classList.toggle('on', cb.checked); });
+      box.appendChild(lab);
+    });
+    return box;
+  }
+  function taggedIds(key) { return Object.keys(state.tagged[key] || {}).filter(function (id) { return state.tagged[key][id]; }); }
+  function noteCard(n) {
+    var head = [n.flag ? '\u2691 ' + FLAG_LABEL[n.flag] : 'Internal note', ' \u00b7 ' + n.authorName + ' \u00b7 ' + new Date(n.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' \u00b7 team only'];
+    var acts = [];
+    if (n.flag) acts.push(h('button', { onclick: function () { api('POST', '/notes/' + n.id + '/resolve', { resolved: !n.resolvedAt }).then(function () { state.threadSig = ''; return refreshThread(false); }).catch(function (e) { toast(e.message); }); } }, n.resolvedAt ? 'Reopen' : 'Mark resolved'));
+    if (n.authorId === state.me.id || state.me.role === 'admin') acts.push(h('button', { onclick: function () { if (!window.confirm('Delete this ' + (n.flag ? 'flag' : 'note') + '?')) return; api('DELETE', '/notes/' + n.id).then(function () { state.threadSig = ''; return refreshThread(false); }).catch(function (e) { toast(e.message); }); } }, 'Delete'));
+    return h('div', { class: 'notecard' + (n.flag ? ' flag' : '') + (n.resolvedAt ? ' done' : ''), 'data-note': n.id }, [
+      h('div', { class: 'nhead' }, [head[0] + head[1]].concat(n.resolvedAt ? ['\u00b7 resolved by ' + (n.resolvedByName || '')] : [])),
+      n.body ? h('div', {}, n.body) : null,
+      n.mentions.length ? h('div', { class: 'tags' }, 'Tagged: ' + n.mentions.map(function (x) { return x.name + (x.taggedByName ? ' (by ' + x.taggedByName + ')' : ''); }).join(', ')) : null,
+      acts.length ? h('div', { class: 'tags' }, acts) : null
+    ]);
+  }
+  function setComposeMode(mode) {
+    state.composeMode = mode;
+    $('composeTabs').className = mode === 'note' ? 'note' : '';
+    $('tabReply').classList.toggle('active', mode === 'reply'); $('tabNote').classList.toggle('active', mode === 'note');
+    $('composer').classList.toggle('hidden', mode === 'note'); $('noteBox').classList.toggle('hidden', mode !== 'note');
+    if (mode === 'note') { $('noteTags').textContent = ''; $('noteTags').appendChild(tagPicker('note')); $('noteText').focus(); }
+  }
+  // Typing "@" in the note box suggests colleagues; picking one writes their @username into the note.
+  function mentionToken() {
+    var t = $('noteText'), upto = t.value.slice(0, t.selectionStart), m = /(^|\s)@([a-zA-Z0-9._-]*)$/.exec(upto);
+    return m ? { start: upto.length - m[2].length - 1, end: t.selectionStart, q: m[2].toLowerCase() } : null;
+  }
+  function updateMentions() {
+    var box = $('mentionList'), tok = mentionToken();
+    if (!tok) { box.classList.add('hidden'); return; }
+    var opts = state.team.filter(function (u) { return u.id !== state.me.id && u.username && (u.username.indexOf(tok.q) === 0 || u.name.toLowerCase().indexOf(tok.q) >= 0); }).slice(0, 6);
+    box.textContent = '';
+    if (!opts.length) { box.appendChild(h('div', { class: 'muted', style: 'padding:6px 10px' }, tok.q ? 'No colleague matches. They may not have set a username yet.' : 'Keep typing a name\u2026')); box.classList.remove('hidden'); return; }
+    opts.forEach(function (u) {
+      var b = h('button', { type: 'button' }, [h('b', {}, '@' + u.username), h('span', { class: 'muted' }, u.name)]);
+      b.addEventListener('mousedown', function (ev) {
+        ev.preventDefault();
+        var t = $('noteText'), cur = mentionToken(); if (!cur) return;
+        t.value = t.value.slice(0, cur.start) + '@' + u.username + ' ' + t.value.slice(cur.end);
+        var pos = cur.start + u.username.length + 2; t.focus(); t.setSelectionRange(pos, pos); box.classList.add('hidden');
+      });
+      box.appendChild(b);
+    });
+    box.classList.remove('hidden');
+  }
+  function saveNote() {
+    var body = $('noteText').value.trim(); if (!body || !state.selId) return;
+    $('noteBtn').disabled = true;
+    api('POST', '/conversations/' + state.selId + '/notes', { body: body, mentionUserIds: taggedIds('note') })
+      .then(function () { $('noteText').value = ''; toast('Note saved. Only your team can see it.'); setComposeMode('note'); state.threadSig = ''; return refreshThread(true); })
+      .catch(function (e) { toast(e.message); }).then(function () { $('noteBtn').disabled = false; });
+  }
+  function openFlagDialog(m) {
+    var sel = h('select', {}, Object.keys(FLAG_LABEL).map(function (k) { return h('option', { value: k }, FLAG_LABEL[k]); }));
+    var note = h('textarea', { placeholder: 'Optional: what do you need? (team only)' });
+    var picker = tagPicker('flag');
+    var back = h('div', { class: 'modalback' });
+    function close() { back.remove(); }
+    var save = h('button', { class: 'btn small', onclick: function () {
+      save.disabled = true;
+      api('POST', '/messages/' + m.id + '/flags', { flag: sel.value, note: note.value.trim(), mentionUserIds: taggedIds('flag') })
+        .then(function () { close(); toast('Message flagged. Only your team can see this.'); state.threadSig = ''; return refreshThread(false); })
+        .catch(function (e) { save.disabled = false; toast(e.message); });
+    } }, 'Flag message');
+    back.appendChild(h('div', { class: 'modal' }, [
+      h('b', {}, 'Flag this message'), h('div', { class: 'muted' }, (m.body || '[' + m.type + ']').slice(0, 120)),
+      sel, note, picker, h('div', { class: 'hint muted' }, 'Internal only. The customer never sees flags or tags.'),
+      h('div', { class: 'row' }, [save, h('button', { class: 'btn ghost small', onclick: close }, 'Cancel')])
+    ]));
+    back.addEventListener('click', function (e) { if (e.target === back) close(); });
+    document.body.appendChild(back);
+  }
+
+  // ---------- notifications and unanswered alerts ----------
+  function refreshNotifs() {
+    return api('GET', '/notifications').then(function (d) {
+      var fresh = d.notifications.filter(function (n) { return !n.readAt; });
+      if (state.seenNotif) fresh.filter(function (n) { return !state.seenNotif[n.id]; }).slice(0, 2).forEach(function (n) { toast(n.title); });
+      state.seenNotif = {}; d.notifications.forEach(function (n) { state.seenNotif[n.id] = true; });
+      state.notifs = d.notifications;
+      var c = $('bellCount'); c.textContent = d.unread > 99 ? '99+' : String(d.unread); c.classList.toggle('hidden', !d.unread);
+      if (!$('notifPanel').classList.contains('hidden')) renderNotifs();
+    }).catch(function () {});
+  }
+  function renderNotifs() {
+    var p = $('notifPanel'); p.textContent = '';
+    p.appendChild(h('div', { class: 'nhd' }, [h('span', {}, 'Notifications'), h('button', { class: 'btn ghost small', onclick: function () { api('POST', '/notifications/read-all').then(refreshNotifs); } }, 'Mark all read')]));
+    if (!state.notifs.length) p.appendChild(h('div', { class: 'muted', style: 'padding:12px' }, 'Nothing yet.'));
+    state.notifs.forEach(function (n) {
+      p.appendChild(h('div', { class: 'nitem' + (n.readAt ? '' : ' unread'), onclick: function () {
+        api('POST', '/notifications/' + n.id + '/read').catch(function () {}).then(refreshNotifs);
+        p.classList.add('hidden');
+        if (n.link && n.link.indexOf('conversation:') === 0) { switchTab('inbox'); $('fAlerts').checked = false; selectConv(n.link.slice(13)); }
+        else if (n.link && n.link.indexOf('customer:') === 0) { openCustomer(n.link.slice(9)); }
+        else if (n.link === 'numbers') { switchTab('settings'); showSettingsSection('numbers'); }
+      } }, [h('div', { class: 'nt' }, n.title), n.body ? h('div', { class: 'nb' }, n.body) : null, h('div', { class: 'nb' }, new Date(n.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))]));
+    });
+  }
+  function refreshAlerts() {
+    return api('GET', '/alerts').then(function (d) {
+      state.alertInfo = d; state.alerts = {};
+      d.alerts.forEach(function (a) { state.alerts[a.conversationId] = { level: a.level, minutesWaiting: a.minutesWaiting, name: d.levelNames[a.level] }; });
+      var n = d.alerts.length; $('alertCounts').textContent = n ? '(' + n + ')' : '';
+    }).catch(function () {});
+  }
+  // Someone else is typing a reply in this chat: warn before two people answer the same customer.
+  function refreshTyping() {
+    var id = state.selId; if (!id) return Promise.resolve();
+    return api('GET', '/conversations/' + id + '/typing').then(function (d) {
+      if (id !== state.selId) return;
+      var n = $('typingNote');
+      if (d.typing.length) { n.textContent = d.typing.map(function (t) { return t.name; }).join(' and ') + (d.typing.length > 1 ? ' are' : ' is') + ' typing a reply to this customer...'; n.classList.remove('hidden'); }
+      else n.classList.add('hidden');
+    }).catch(function () {});
+  }
+  function refreshQueue() {
+    if (!$('fQueue').checked) { state.queue = {}; return Promise.resolve(); }
+    return api('GET', '/priority/queue' + ($('fMine').checked ? '?mine=1' : '')).then(function (d) {
+      state.queue = {}; d.queue.forEach(function (r) { state.queue[r.conversationId] = { rank: r.rank }; });
+    }).catch(function () {});
+  }
+  function numIn(id, label, val) { return h('div', {}, [h('label', { for: id }, label), h('input', { id: id, type: 'number', min: '0', inputmode: 'numeric', value: String(val) })]); }
+  function loadPriorityRules() {
+    api('GET', '/settings/priority').then(function (d) {
+      var r = d.rules, box = $('prioForm'); box.textContent = '';
+      var sg = h('div', { class: 'rulegrid' }, d.stages.map(function (n) { return numIn('pwS_' + n, 'Stage: ' + n, r.stageWeights[n] || 0); }));
+      var tg = h('div', { class: 'rulegrid' }, d.tags.map(function (n) { return numIn('pwT_' + n, 'Needs: ' + n, r.tagWeights[n] || 0); }));
+      var wt = h('div', { class: 'rulegrid' }, [1, 2, 3].reduce(function (a, i) { var t = r.waitTiers[i - 1]; return a.concat([numIn('pwW' + i + 'm', 'Waiting step ' + i + ': after (minutes)', t.afterMinutes), numIn('pwW' + i + 'p', 'Waiting step ' + i + ': points', t.points)]); }, []));
+      var fo = h('div', { class: 'rulegrid' }, [numIn('pwFP', 'Follow-up pending: points', r.followUp.pending), numIn('pwFO', 'Follow-up due or overdue: points', r.followUp.overdue)]);
+      var co = h('div', { class: 'rulegrid' }, [numIn('pwC1', 'Score for P1', r.cutoffs.p1), numIn('pwC2', 'Score for P2', r.cutoffs.p2), numIn('pwC3', 'Score for P3', r.cutoffs.p3)]);
+      var es = h('div', { class: 'rulegrid' }, [numIn('pwE2', 'Waiting this long (minutes) = at least P2', r.escalation.p2AfterMinutes), numIn('pwE1', 'Waiting this long (minutes) = at least P1', r.escalation.p1AfterMinutes)]);
+      [['Points by stage', sg], ['Points by requirement', tg], ['Points for waiting without a reply', wt], ['Points for follow-ups', fo], ['Score needed (P4 is anything below P3)', co], ['Automatic escalation', es]].forEach(function (x) { box.appendChild(h('b', {}, x[0])); box.appendChild(x[1]); });
+    }).catch(function () {});
+  }
+  function savePriorityRules() {
+    function n(id) { return Number($(id).value); }
+    var rules = { stageWeights: {}, tagWeights: {}, waitTiers: [1, 2, 3].map(function (i) { return { afterMinutes: n('pwW' + i + 'm'), points: n('pwW' + i + 'p') }; }),
+      followUp: { pending: n('pwFP'), overdue: n('pwFO') }, cutoffs: { p1: n('pwC1'), p2: n('pwC2'), p3: n('pwC3') }, escalation: { p2AfterMinutes: n('pwE2'), p1AfterMinutes: n('pwE1') } };
+    [].forEach.call($('prioForm').querySelectorAll('input'), function (el) {
+      if (el.id.indexOf('pwS_') === 0) rules.stageWeights[el.id.slice(4)] = Number(el.value);
+      if (el.id.indexOf('pwT_') === 0) rules.tagWeights[el.id.slice(4)] = Number(el.value);
+    });
+    $('prioSave').disabled = true;
+    api('PUT', '/settings/priority', rules).then(function (d) { $('prioMsg').textContent = 'Saved. ' + d.rescored + ' customer(s) re-scored.'; refreshList(); })
+      .catch(function (e) { $('prioMsg').textContent = e.message; }).then(function () { $('prioSave').disabled = false; });
+  }
+  function loadAlertSettings() {
+    api('GET', '/settings/alerts').then(function (d) { $('aL1').value = d.thresholds.level1; $('aL2').value = d.thresholds.level2; $('aL3').value = d.thresholds.level3; }).catch(function () {});
+  }
+  function saveAlertSettings() {
+    var body = { level1: Number($('aL1').value), level2: Number($('aL2').value), level3: Number($('aL3').value) };
+    $('alertSave').disabled = true;
+    api('PUT', '/settings/alerts', body).then(function () { $('alertMsg').textContent = 'Saved. The new times apply from the next check (within a minute).'; refreshAlerts(); })
+      .catch(function (e) { $('alertMsg').textContent = e.message; }).then(function () { $('alertSave').disabled = false; });
+  }
+
+  // ---------- settings ----------
+  var ROLE_HELP = { admin: 'Admins can do everything: link numbers, change the rules and manage the team.', manager: 'Managers see everything, reassign customers and override priority.', agent: 'Agents work their own clients and can reply, note and flag.' };
+  function showSettingsSection(sec) {
+    var admin = state.me && state.me.role === 'admin';
+    if (sec === 'rules' && !admin) sec = 'general';
+    state.setSec = sec;
+    if (sec === 'team' && !admin) sec = 'general';
+    state.setSec = sec;
+    $('setBtnRules').classList.toggle('hidden', !admin); $('setBtnTeam').classList.toggle('hidden', !admin);
+    [['general', 'secGeneral', 'setBtnGeneral'], ['numbers', 'secNumbers', 'setBtnNumbers'], ['rules', 'secRules', 'setBtnRules'], ['team', 'secTeam', 'setBtnTeam']].forEach(function (x) {
+      $(x[1]).classList.toggle('hidden', sec !== x[0]); $(x[2]).classList.toggle('on', sec === x[0]);
+    });
+    if (sec === 'general') renderGeneral();
+    if (sec === 'numbers') { refreshNumbers().then(renderNumbers); loadSetup(); loadSessions(); }
+    if (sec === 'rules') { loadAlertSettings(); loadPriorityRules(); }
+    if (sec === 'team') loadTeamAdmin();
+  }
+  // ---------- team management (admin) ----------
+  function loadTeamAdmin() {
+    return api('GET', '/users').then(function (d) {
+      var box = $('teamList'); box.textContent = '';
+      d.users.forEach(function (u) {
+        var me = u.id === state.me.id;
+        var role = h('select', {}, ['agent', 'manager', 'admin'].map(function (r) { var o = h('option', { value: r }, r.charAt(0).toUpperCase() + r.slice(1)); if (u.role === r) o.selected = true; return o; }));
+        role.addEventListener('change', function () {
+          api('PATCH', '/users/' + u.id, { role: role.value }).then(function () { toast(u.name + ' is now ' + role.value); return loadTeamAdmin(); }).catch(function (e) { toast(e.message); return loadTeamAdmin(); });
+        });
+        var toggle = h('button', { class: 'btn ghost small', onclick: function () {
+          if (u.isActive && !window.confirm('Switch off ' + u.name + '? They are signed out now and cannot sign in. Their history is kept.')) return;
+          api('PATCH', '/users/' + u.id, { isActive: !u.isActive }).then(function () { toast(u.name + (u.isActive ? ' switched off' : ' switched on')); return loadTeamAdmin(); }).catch(function (e) { toast(e.message); });
+        } }, u.isActive ? 'Switch off' : 'Switch on');
+        var reset = h('button', { class: 'btn ghost small', onclick: function () {
+          var pw = window.prompt('New password for ' + u.name + ' (at least 10 characters). They are signed out everywhere.');
+          if (!pw) return;
+          api('POST', '/users/' + u.id + '/reset-password', { password: pw }).then(function () { toast('Password changed for ' + u.name); }).catch(function (e) { toast(e.message); });
+        } }, 'Reset password');
+        box.appendChild(h('div', { class: 'urow' + (u.isActive ? '' : ' off') }, [
+          h('div', {}, [h('b', {}, u.name + (me ? ' (you)' : '') + (u.isActive ? '' : ' \u00b7 switched off')), h('div', { class: 'em' }, u.email)]),
+          role, toggle, reset
+        ]));
+      });
+    }).catch(function (e) { toast(e.message); });
+  }
+  function addTeamMember() {
+    var msg = $('tmMsg'); msg.className = 'muted';
+    var body = { name: $('tmName').value.trim(), email: $('tmEmail').value.trim(), role: $('tmRole').value, password: $('tmPass').value };
+    if (!body.name || !body.email || !body.password) { msg.textContent = 'Fill in name, email and a temporary password.'; return; }
+    $('tmAdd').disabled = true;
+    api('POST', '/users', body)
+      .then(function () { msg.textContent = body.name + ' can now sign in.'; $('tmName').value = ''; $('tmEmail').value = ''; $('tmPass').value = ''; return Promise.all([loadTeamAdmin(), loadTeam()]); })
+      .catch(function (e) { msg.textContent = e.message; msg.className = 'error'; })
+      .then(function () { $('tmAdd').disabled = false; });
+  }
+  function renderGeneral() {
+    var m = state.me; if (!m) return;
+    $('acName').textContent = m.name; $('acEmail').textContent = m.email || ''; $('acRole').textContent = m.role.charAt(0).toUpperCase() + m.role.slice(1);
+    $('acRoleHelp').textContent = ROLE_HELP[m.role] || '';
+    var live = state.info && state.info.provider !== 'mock';
+    api('GET', '/me/username').then(function (r) { if (document.activeElement !== $('unInput')) $('unInput').value = r.username || ''; }).catch(function () {});
+    $('abMode').textContent = live ? 'Live (real customers)' : 'Demo (simulated)';
+    $('abProvider').textContent = state.info ? (state.info.provider === 'baileys' ? 'Linked by QR code' : state.info.provider === 'meta' ? 'WhatsApp Cloud API' : 'Simulated') : '';
+  }
+  function saveUsername() {
+    var v = $('unInput').value.trim().toLowerCase().replace(/^@/, ''), msg = $('unMsg');
+    msg.className = 'muted';
+    if (!v) { msg.textContent = 'Type a username first.'; return; }
+    $('unSave').disabled = true;
+    api('PUT', '/me/username', { username: v })
+      .then(function (r) { $('unInput').value = r.username; msg.textContent = 'Saved. Colleagues can now tag you with @' + r.username + '.'; return loadTeam(); })
+      .catch(function (e) { msg.textContent = e.message; msg.className = 'error'; })
+      .then(function () { $('unSave').disabled = false; });
+  }
+  function changePassword() {
+    var cur = $('pwCur').value, nw = $('pwNew').value, nw2 = $('pwNew2').value, msg = $('pwMsg');
+    msg.className = 'muted';
+    if (!cur || !nw) { msg.textContent = 'Enter your current password and a new one.'; return; }
+    if (nw !== nw2) { msg.textContent = 'The two new passwords are not the same.'; return; }
+    $('pwSave').disabled = true;
+    api('POST', '/auth/change-password', { currentPassword: cur, newPassword: nw })
+      .then(function () { msg.textContent = 'Password changed. Other devices have been signed out.'; $('pwCur').value = ''; $('pwNew').value = ''; $('pwNew2').value = ''; })
+      .catch(function (e) { msg.textContent = e.message; msg.className = 'error'; })
+      .then(function () { $('pwSave').disabled = false; });
+  }
+
+  // ---------- follow-ups ----------
+  state.fuView = 'open'; state.fuMine = true; state.queue = {};
+  function dueText(iso) {
+    var d = new Date(iso), diff = Math.round((d.getTime() - Date.now()) / 60000), when = d.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return diff < 0 ? 'Overdue by ' + waitText(-diff) + ' (due ' + when + ')' : 'Due ' + when;
+  }
+  function refreshFollowBadge() {
+    return api('GET', '/follow-ups?view=overdue&mine=1').then(function (d) {
+      var n = d.followUps.length, b = $('fuBadge'); b.textContent = String(n); b.classList.toggle('hidden', !n);
+    }).catch(function () {});
+  }
+  function fuAfter() { refreshFollowBadge(); if (state.tab === 'follow') refreshFollowUps(); if (state.panelCustomerId) loadPanelFollowUps(state.panelCustomerId); }
+  function followRow(f, withCustomer) {
+    var pending = f.status === 'pending', overdue = pending && new Date(f.dueAt) < new Date();
+    var team = h('select', {}, [h('option', { value: '' }, 'Pass to...')].concat(state.team.filter(function (u) { return u.id !== f.assigneeId; }).map(function (u) { return h('option', { value: u.id }, u.name); })));
+    team.addEventListener('change', function () { if (!team.value) return; api('POST', '/follow-ups/' + f.id + '/reassign', { assigneeId: team.value }).then(function () { toast('Passed on'); fuAfter(); }).catch(function (e) { toast(e.message); fuAfter(); }); });
+    function act(path, body, msg) { return function () { api('POST', '/follow-ups/' + f.id + '/' + path, body).then(function () { toast(msg); fuAfter(); }).catch(function (e) { toast(e.message); fuAfter(); }); }; }
+    function tomorrow9() { var t = new Date(); t.setDate(t.getDate() + 1); t.setHours(9, 0, 0, 0); return t.toISOString(); }
+    return h('div', { class: 'fu' + (overdue ? ' overdue' : ''), 'data-fu': f.id }, [
+      h('div', { class: 'main' }, [
+        withCustomer ? h('div', { class: 'cust', onclick: function () { openCustomer(f.customerId); } }, f.customerName || f.customerPhone || 'Unknown customer') : null,
+        h('div', {}, f.description),
+        h('div', { class: 'due' }, pending ? dueText(f.dueAt) : 'Done ' + new Date(f.completedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (f.completedByName ? ' by ' + f.completedByName : '')),
+        h('div', { class: 'muted' }, 'For ' + (f.assigneeName || 'nobody') + (f.createdByName ? ' \u00b7 added by ' + f.createdByName : '') + (f.snoozedCount ? ' \u00b7 snoozed ' + f.snoozedCount + 'x' : ''))
+      ]),
+      pending ? h('div', { class: 'acts' }, [
+        h('button', { class: 'btn small', onclick: act('complete', undefined, 'Marked done') }, 'Done'),
+        h('button', { class: 'btn ghost small', onclick: act('snooze', { minutes: 60 }, 'Snoozed for 1 hour') }, 'Snooze 1h'),
+        h('button', { class: 'btn ghost small', onclick: function () { api('POST', '/follow-ups/' + f.id + '/snooze', { until: tomorrow9() }).then(function () { toast('Snoozed until tomorrow 9:00'); fuAfter(); }).catch(function (e) { toast(e.message); fuAfter(); }); } }, 'Tomorrow'),
+        team
+      ]) : null
+    ]);
+  }
+  function refreshFollowUps() {
+    var bar = $('fuBar');
+    if (!bar.firstChild) {
+      [['open', 'All open'], ['overdue', 'Overdue'], ['today', 'Today'], ['upcoming', 'Upcoming'], ['done', 'Done']].forEach(function (v) {
+        bar.appendChild(h('button', { class: 'btn ghost small', 'data-v': v[0], onclick: function () { state.fuView = v[0]; refreshFollowUps(); } }, v[1]));
+      });
+      var mine = h('input', { type: 'checkbox', id: 'fuMine', checked: 'checked' });
+      mine.addEventListener('change', function () { state.fuMine = mine.checked; refreshFollowUps(); });
+      bar.appendChild(h('label', { class: 'chk' }, [mine, ' Mine only']));
+    }
+    [].forEach.call(bar.querySelectorAll('button'), function (b) { b.classList.toggle('on', b.getAttribute('data-v') === state.fuView); });
+    return api('GET', '/follow-ups?view=' + state.fuView + (state.fuMine ? '&mine=1' : '')).then(function (d) {
+      var box = $('fuList'); box.textContent = '';
+      if (!d.followUps.length) { box.appendChild(h('div', { class: 'muted', style: 'padding:16px' }, state.fuView === 'overdue' ? 'Nothing overdue. Nice.' : 'No follow-ups here.')); return; }
+      d.followUps.forEach(function (f) { box.appendChild(followRow(f, true)); });
+    }).catch(function (e) { toast(e.message); });
+  }
+  function prioSection(c) {
+    var kids = [h('b', {}, 'Priority '), h('span', { class: 'pri ' + c.priority }, PRI[c.priority] || c.priority), c.priorityOverridden ? h('span', { class: 'muted' }, ' (set by a manager)') : null,
+      h('div', { class: 'muted', style: 'margin-top:4px' }, c.priorityReason || 'Calculated automatically from the priority rules.')];
+    if (state.me && (state.me.role === 'manager' || state.me.role === 'admin')) {
+      var lvl = h('select', { id: 'prLevel' }, [['P1', 'P1 Urgent'], ['P2', 'P2 High'], ['P3', 'P3 Medium'], ['P4', 'P4 Low']].map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+      var why = h('input', { id: 'prWhy', placeholder: 'Reason (required), e.g. Big account renewing' });
+      var exp = h('select', { id: 'prExp' }, [['', 'Until I remove it'], ['24', 'For 24 hours'], ['168', 'For 7 days']].map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+      var err = h('div', { class: 'error hidden' });
+      function send(body, msg) { api('PUT', '/customers/' + c.id + '/priority', body).then(function () { toast(msg); return reloadPanel(c.id); }).catch(function (e) { err.textContent = e.message; err.classList.remove('hidden'); }); }
+      kids.push(h('div', { class: 'prisel' }, [h('label', {}, 'Override the priority'), lvl, why, exp, err, h('div', { class: 'row' }, [
+        h('button', { class: 'btn small', onclick: function () { send({ level: lvl.value, reason: why.value, expiresInHours: exp.value ? Number(exp.value) : undefined }, 'Priority overridden'); } }, 'Set override'),
+        c.priorityOverridden ? h('button', { class: 'btn ghost small', onclick: function () { send({ level: null }, 'Override removed'); } }, 'Remove override') : null])]));
+    }
+    return h('div', { class: 'sec' }, kids);
+  }
+  function followSection(c) {
+    var box = h('div', { id: 'pFollow' }, h('span', { class: 'muted' }, 'Loading...'));
+    var desc = h('input', { id: 'fuDesc', placeholder: 'e.g. Call back with the quote' });
+    var due = h('input', { id: 'fuDue', type: 'datetime-local' });
+    var who = h('select', { id: 'fuWho' }, state.team.map(function (u) { var o = h('option', { value: u.id }, u.name + (u.id === state.me.id ? ' (me)' : '')); if (u.id === ((state.panelExtras && state.panelExtras.owner && state.panelExtras.owner.id) || state.me.id)) o.selected = true; return o; }));
+    var err = h('div', { class: 'error hidden' });
+    var add = h('button', { class: 'btn small', onclick: function () {
+      if (!due.value) { err.textContent = 'Pick a due date and time'; err.classList.remove('hidden'); return; }
+      add.disabled = true;
+      api('POST', '/follow-ups', { customerId: c.id, description: desc.value, dueAt: new Date(due.value).toISOString(), assigneeId: who.value })
+        .then(function () { desc.value = ''; due.value = ''; err.classList.add('hidden'); toast('Follow-up added'); fuAfter(); })
+        .catch(function (e) { err.textContent = e.message; err.classList.remove('hidden'); }).then(function () { add.disabled = false; });
+    } }, 'Add follow-up');
+    state.panelCustomerId = c.id; loadPanelFollowUps(c.id);
+    return h('div', { class: 'sec' }, [h('b', {}, 'Follow-ups'), box, h('div', { class: 'fuform' }, [desc, due, who, err, h('div', {}, add)])]);
+  }
+  function loadPanelFollowUps(id) {
+    api('GET', '/follow-ups?view=open&customerId=' + id).then(function (d) {
+      var box = $('pFollow'); if (!box || state.panelCustomerId !== id) return; box.textContent = '';
+      if (!d.followUps.length) box.appendChild(h('span', { class: 'muted' }, 'None pending'));
+      d.followUps.forEach(function (f) { box.appendChild(followRow(f, false)); });
+    }).catch(function () {});
+  }
+
+  function sendReply() {
+    var text = $('text').value.trim(); if (!text || !state.selId) return;
+    var id = state.selId;
+    $('sendBtn').disabled = true; $('sendError').classList.add('hidden');
+    api('DELETE', '/conversations/' + id + '/typing').catch(function () {});
+    api('POST', '/conversations/' + id + '/messages', { text: text })
+      .then(function () { $('text').value = ''; return Promise.all([refreshAlerts(), refreshQueue()]).then(function () { return Promise.all([refreshThread(true), refreshList()]); }); })
+      .catch(function (e) {
+        var s = $('sendError'); s.firstChild.textContent = e.message; s.classList.remove('hidden');
+        // a failed send stays in the thread as "Not sent" with a Retry button, so the text is never lost
+        if (e.data && e.data.messageId) { $('text').value = ''; state.threadSig = ''; return refreshThread(true); }
+      })
+      .then(function () { $('sendBtn').disabled = false; });
+  }
+
+  function toggleResolved() {
+    if (!state.selId) return;
+    var btn = $('resolveBtn'); btn.disabled = true;
+    api('POST', '/conversations/' + state.selId + '/status', { action: btn.getAttribute('data-action') })
+      .then(function () { return Promise.all([refreshThread(false), refreshList()]); })
+      .catch(function (e) { toast(e.message); })
+      .then(function () { btn.disabled = false; });
+  }
+
+  // ---------- demo tools ----------
+  function demoSend() {
+    $('dSend').disabled = true;
+    api('POST', '/dev/simulate-inbound', {
+      name: $('dName').value, phone: $('dPhone').value.trim(), text: $('dText').value,
+      kind: $('dKind').value, numberId: $('dNumber').value.trim()
+    }).then(function () { toast('Customer message sent. It appears in a few seconds.'); setTimeout(refreshList, 2500); setTimeout(function () { refreshList(); if (state.selId) refreshThread(false); }, 5500); })
+      .catch(function (e) { toast(e.message); })
+      .then(function () { $('dSend').disabled = false; });
+  }
+  function demoStatus(status) {
+    if (!state.selId) return toast('Open a conversation first');
+    api('POST', '/dev/simulate-status', { conversationId: state.selId, status: status })
+      .then(function () { toast('Marked ' + status + '. Updates in a few seconds.'); setTimeout(function () { refreshThread(false); }, 3000); setTimeout(function () { refreshThread(false); }, 6000); })
+      .catch(function (e) { toast(e.message); });
+  }
+
+  // ---------- pipeline ----------
+  var PRI = { critical: 'P1 Urgent', high: 'P2 High', medium: 'P3 Medium', low: 'P4 Low' }, PRI_SHORT = { critical: 'P1', high: 'P2', medium: 'P3', low: 'P4' };
+  function loadLists() {
+    return Promise.all([api('GET', '/stages'), api('GET', '/tags')]).then(function (r) { state.stages = r[0].stages; state.tags = r[1].tags; });
+  }
+  function fillPipeFilters() {
+    var n = $('pNumber'), t = $('pTag'), nv = n.value, tv = t.value;
+    n.textContent = ''; n.appendChild(h('option', { value: '' }, 'All numbers'));
+    state.numbers.forEach(function (x) { if (x.status !== 'disconnected') n.appendChild(h('option', { value: x.id }, x.label)); });
+    t.textContent = ''; t.appendChild(h('option', { value: '' }, 'All requirements'));
+    state.tags.filter(function (x) { return x.isActive; }).forEach(function (x) { t.appendChild(h('option', { value: x.id }, x.name)); });
+    n.value = nv; t.value = tv;
+    $('manageBtn').classList.toggle('hidden', state.me.role !== 'admin');
+  }
+  function pipeQuery() {
+    var qs = new URLSearchParams();
+    if ($('pSearch').value.trim()) qs.set('q', $('pSearch').value.trim());
+    if ($('pNumber').value) qs.set('numberId', $('pNumber').value);
+    if ($('pTag').value) qs.set('tagId', $('pTag').value);
+    if ($('pMine').checked) qs.set('mine', '1');
+    return qs.toString();
+  }
+  function refreshPipeline() {
+    return api('GET', '/pipeline?' + pipeQuery()).then(function (d) {
+      var sig = JSON.stringify(d);
+      if (sig === refreshPipeline.sig) return;
+      refreshPipeline.sig = sig;
+      state.pipe = d; renderBoard();
+    }).catch(function (e) { if (e.message !== 'Please sign in again') toast(e.message); });
+  }
+  function renderBoard() {
+    var board = $('board'), d = state.pipe, scroll = board.scrollLeft;
+    board.textContent = '';
+    d.stages.forEach(function (st) {
+      var cards = d.customers.filter(function (c) { return c.stageId === st.id; });
+      var list = h('div', { class: 'cards' }, cards.map(function (c) { return pipeCard(c); }));
+      var col = h('div', { class: 'col' }, [h('h3', {}, [h('span', {}, st.name), h('span', { class: 'muted' }, String(cards.length))]), list]);
+      col.addEventListener('dragover', function (ev) { ev.preventDefault(); col.classList.add('over'); });
+      col.addEventListener('dragleave', function () { col.classList.remove('over'); });
+      col.addEventListener('drop', function (ev) {
+        ev.preventDefault(); col.classList.remove('over');
+        var id = ev.dataTransfer.getData('text/plain');
+        var card = d.customers.filter(function (c) { return c.id === id; })[0];
+        if (!card || card.stageId === st.id) return;
+        api('PUT', '/customers/' + id + '/stage', { stageId: st.id, reason: 'Moved on the pipeline board' })
+          .then(function () { toast('Moved to ' + st.name); refreshPipeline.sig = ''; return refreshPipeline(); })
+          .catch(function (e) { toast(e.message); });
+      });
+      board.appendChild(col);
+    });
+    board.scrollLeft = scroll;
+  }
+  function pipeCard(c) {
+    var el = h('div', { class: 'pc', draggable: 'true' }, [
+      h('div', { class: 'n' }, [h('span', {}, c.name || c.phone || 'Unknown'), c.unreadCount > 0 ? h('span', { class: 'unread' }, String(c.unreadCount)) : null, h('span', { class: 'pri ' + c.priority, style: 'margin-left:auto' }, PRI[c.priority] || c.priority)]),
+      c.organization ? h('div', { class: 's' }, c.organization) : null,
+      h('div', { class: 's' }, [c.phone || '', c.contactPhones.length > 1 ? ' +' + (c.contactPhones.length - 1) + ' more number' + (c.contactPhones.length > 2 ? 's' : '') : '', c.numbers.length ? '  \u00b7  ' + c.numbers.join(', ') : ''].join('')),
+      h('div', { class: 's' }, h('span', { class: 'ownerchip' }, c.ownerName ? 'Assigned: ' + c.ownerName : 'Not assigned')),
+      c.tags.length ? h('div', { class: 'tags' }, c.tags.map(function (t) { return h('span', { class: 'chip' }, t.name); })) : null,
+      c.lastInteractionAt ? h('div', { class: 's' }, 'Last activity ' + ago(c.lastInteractionAt)) : null
+    ]);
+    el.addEventListener('dragstart', function (ev) { state.dragging = true; ev.dataTransfer.setData('text/plain', c.id); ev.dataTransfer.effectAllowed = 'move'; });
+    el.addEventListener('dragend', function () { state.dragging = false; });
+    el.addEventListener('click', function () { openCustomer(c.id); });
+    return el;
+  }
+
+  // ---------- customer panel ----------
+  function closePanel() { $('panel').classList.add('hidden'); $('panelBack').classList.add('hidden'); }
+  function openCustomer(id) {
+    return Promise.all([loadLists(), api('GET', '/customers/' + id), api('GET', '/customers/' + id + '/numbers'), loadTeam()]).then(function (r) { state.panelExtras = r[2]; renderPanel(r[1]); $('panel').classList.remove('hidden'); $('panelBack').classList.remove('hidden'); })
+      .catch(function (e) { toast(e.message); });
+  }
+  function afterChange(d, msg) {
+    renderPanel(d); refreshPipeline.sig = ''; if (msg) toast(msg);
+    if (state.tab === 'pipeline') refreshPipeline(); else refreshList();
+  }
+  function field(label, id, value, type) {
+    return [h('label', {}, label), type === 'area' ? h('textarea', { id: id, rows: '3' }, value || '') : h('input', { id: id, value: value || '' })];
+  }
+  function loadTeam() { return api('GET', '/team').then(function (d) { state.team = d.team; }).catch(function () {}); }
+  function reloadPanel(id) {
+    return Promise.all([api('GET', '/customers/' + id), api('GET', '/customers/' + id + '/numbers')]).then(function (r) {
+      state.panelExtras = r[1]; renderPanel(r[0]); refreshPipeline.sig = '';
+      if (state.tab === 'pipeline') refreshPipeline(); else refreshList();
+    }).catch(function (e) { toast(e.message); });
+  }
+  function ownerSection(c) {
+    var x = state.panelExtras; if (!x) return null;
+    var role = state.me.role, mine = x.owner && x.owner.id === state.me.id;
+    function assign(userId) {
+      return api('PUT', '/customers/' + c.id + '/owner', { userId: userId })
+        .then(function () { toast(userId ? 'Client assigned' : 'Client unassigned'); return reloadPanel(c.id); }).catch(function (e) { toast(e.message); });
+    }
+    var kids = [h('b', {}, 'Assigned to')];
+    if (role === 'agent') {
+      kids.push(h('div', {}, x.owner ? x.owner.name : 'Nobody yet'));
+      if (!x.owner) kids.push(h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn small', onclick: function () { assign(state.me.id); } }, 'Take this client')));
+      else if (mine) kids.push(h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn ghost small', onclick: function () { assign(null); } }, 'Release this client')));
+      else kids.push(h('div', { class: 'muted' }, 'Ask a manager or admin to reassign this client.'));
+    } else {
+      var sel = h('select', {}, [h('option', { value: '' }, 'Not assigned')].concat(state.team.map(function (u) { var o = h('option', { value: u.id }, u.name + ' (' + u.role + ')'); if (x.owner && x.owner.id === u.id) o.selected = true; return o; })));
+      kids.push(sel, h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn small', onclick: function () { assign(sel.value || null); } }, 'Save assignment')));
+    }
+    kids.push(h('div', { class: 'muted', style: 'margin-top:6px' }, 'The assigned employee sees all of this client\u2019s numbers and chats under \u201cMy clients\u201d.'));
+    return h('div', { class: 'sec' }, kids);
+  }
+  function numbersSection(c) {
+    var x = state.panelExtras; if (!x) return null;
+    var phone = h('input', { placeholder: '+91 98765 43210', inputmode: 'tel' }), label = h('input', { placeholder: 'Label, e.g. Office or Personal' });
+    var err = h('div', { class: 'error hidden', style: 'margin-top:8px' });
+    function add(merge) {
+      err.classList.add('hidden');
+      return api('POST', '/customers/' + c.id + '/numbers', { phone: phone.value, label: label.value, merge: merge })
+        .then(function (r) { toast(r.merged ? 'Linked. ' + r.merged.movedConversations + ' chat(s) from that number now belong to this client.' : 'Number linked'); return reloadPanel(c.id); })
+        .catch(function (e) {
+          if (e.data && e.data.code === 'number_in_use') { if (window.confirm(e.message + '\n\nMerge now?')) return add(true); return; }
+          err.textContent = e.message; err.classList.remove('hidden');
+        });
+    }
+    var rows = x.contacts.map(function (n) {
+      var removable = !n.isPrimary && n.conversationCount === 0;
+      return h('div', { class: 'mrow' }, [
+        h('span', { class: 'nm' }, (n.phone || 'WhatsApp ID only') + (n.label ? ' (' + n.label + ')' : '') + (n.isPrimary ? '  \u00b7  main' : '') + '  \u00b7  ' + n.conversationCount + ' chat' + (n.conversationCount === 1 ? '' : 's')),
+        removable ? h('button', { class: 'btn ghost small', onclick: function () { if (window.confirm('Unlink ' + n.phone + ' from this client?')) api('DELETE', '/customers/' + c.id + '/numbers/' + n.id).then(function () { return reloadPanel(c.id); }).catch(function (e) { toast(e.message); }); } }, 'Unlink') : null
+      ]);
+    });
+    return h('div', { class: 'sec' }, [h('b', {}, 'WhatsApp numbers')].concat(rows, [
+      h('div', { class: 'muted', style: 'margin:8px 0 2px' }, 'Messages from any of these numbers land on this one client profile.'),
+      phone, h('div', { style: 'height:6px' }), label, err,
+      h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn small', onclick: function (ev) { ev.target.disabled = true; add(false).then(function () { ev.target.disabled = false; }); } }, 'Link this number'))
+    ]));
+  }
+  function renderPanel(d) {
+    var c = d.customer, p = $('panel'); p.textContent = '';
+    var stageSel = h('select', { id: 'pStage' }, state.stages.filter(function (s) { return s.isActive || s.id === c.stageId; }).map(function (s) { var o = h('option', { value: s.id }, s.name); if (s.id === c.stageId) o.selected = true; return o; }));
+    var tagSel = h('select', { id: 'pAddTag' }, [h('option', { value: '' }, 'Add a requirement...')].concat(state.tags.filter(function (t) { return t.isActive && !c.tags.some(function (x) { return x.id === t.id; }); }).map(function (t) { return h('option', { value: t.id }, t.name); })));
+    tagSel.addEventListener('change', function () {
+      if (!tagSel.value) return;
+      api('POST', '/customers/' + c.id + '/tags', { tagId: tagSel.value }).then(function (r) { afterChange(r); }).catch(function (e) { toast(e.message); });
+    });
+    p.appendChild(h('div', { style: 'display:flex;justify-content:space-between;align-items:start' }, [
+      h('div', {}, [h('h2', {}, c.name || c.phone || 'Unknown customer'), h('div', { class: 'muted' }, [c.phone || 'No phone number', ' \u00b7 Customer since ' + new Date(c.createdAt).toLocaleDateString()].join('')), h('div', { class: 'muted', id: 'openedBy' }, c.openedByName ? 'Opened by ' + c.openedByName : 'Not opened by an agent yet')]),
+      h('button', { class: 'btn ghost small', onclick: closePanel }, 'Close')
+    ]));
+    var os = ownerSection(c), ns = numbersSection(c);
+    if (os) p.appendChild(os);
+    if (ns) p.appendChild(ns);
+    p.appendChild(followSection(c));
+    p.appendChild(h('div', { class: 'sec' }, [h('b', {}, 'Details')].concat(field('Name', 'eName', c.name), field('Company', 'eOrg', c.organization), field('Email', 'eEmail', c.email), field('Notes', 'eNotes', c.notes, 'area'),
+      [h('div', { id: 'pErr', class: 'error hidden', style: 'margin-top:8px' }), h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn small', onclick: function (ev) {
+        ev.target.disabled = true;
+        api('PATCH', '/customers/' + c.id, { name: $('eName').value, organization: $('eOrg').value, email: $('eEmail').value, notes: $('eNotes').value })
+          .then(function (r) { afterChange(r, 'Saved'); })
+          .catch(function (e) { $('pErr').textContent = e.message; $('pErr').classList.remove('hidden'); ev.target.disabled = false; });
+      } }, 'Save details'))])));
+    p.appendChild(h('div', { class: 'sec' }, [h('b', {}, 'Stage: ' + c.stageName), stageSel,
+      h('label', {}, 'Reason (optional)'), h('input', { id: 'pReason', placeholder: 'e.g. Asked for a demo on the call' }),
+      h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn small', onclick: function (ev) {
+        ev.target.disabled = true;
+        api('PUT', '/customers/' + c.id + '/stage', { stageId: stageSel.value, reason: $('pReason').value })
+          .then(function (r) { afterChange(r, 'Stage updated'); }).catch(function (e) { toast(e.message); ev.target.disabled = false; });
+      } }, 'Change stage'))]));
+    p.appendChild(h('div', { class: 'sec' }, [h('b', {}, 'Requirements'),
+      h('div', { class: 'tags', style: 'margin:0 0 8px' }, c.tags.length ? c.tags.map(function (t) {
+        return h('span', { class: 'xchip' }, [t.name, h('button', { title: 'Remove', onclick: function () { api('DELETE', '/customers/' + c.id + '/tags/' + t.id).then(function (r) { afterChange(r); }).catch(function (e) { toast(e.message); }); } }, '\u00d7')]);
+      }) : h('span', { class: 'muted' }, 'None yet')), tagSel]));
+    p.appendChild(prioSection(c));
+    p.appendChild(h('div', { class: 'sec' }, [h('b', {}, 'Conversations')].concat(c.conversations.length ? c.conversations.map(function (v) {
+      return h('div', { class: 'mrow' }, [h('span', { class: 'nm' }, v.numberLabel + '  \u00b7  ' + (STATUS_LABEL[v.status] || v.status) + (v.unreadCount ? '  \u00b7  ' + v.unreadCount + ' unread' : '')),
+        h('button', { class: 'btn ghost small', onclick: function () { closePanel(); switchTab('inbox'); selectConv(v.id); } }, 'Open chat')]);
+    }) : [h('span', { class: 'muted' }, 'No conversations')])));
+    p.appendChild(h('div', { class: 'sec' }, [h('b', {}, 'History')].concat(d.history.length ? d.history.map(function (e) {
+      var who = e.actorName || (e.actorType === 'ai' ? 'AI' : 'System');
+      var text = e.kind === 'stage' ? (e.fromName ? e.fromName + ' \u2192 ' : '') + e.toName + (e.detail ? ' (' + e.detail + ')' : '') : 'Requirement ' + e.detail + ': ' + e.toName;
+      return h('div', { class: 'hist' }, [h('div', {}, text), h('div', { class: 'muted' }, who + ' \u00b7 ' + new Date(e.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))]);
+    }) : [h('span', { class: 'muted' }, 'No changes yet')])));
+  }
+
+  // ---------- manage stages and tags (admin) ----------
+  function renderManage() {
+    var w = $('manageWrap'); w.textContent = '';
+    function listCard(title, items, kind) {
+      var input = h('input', { placeholder: 'New ' + kind + ' name' });
+      var add = h('button', { class: 'btn small', onclick: function () {
+        api('POST', '/' + kind + 's', { name: input.value }).then(function () { input.value = ''; return reloadManage(); }).catch(function (e) { toast(e.message); });
+      } }, 'Add');
+      var rows = items.map(function (it) {
+        var btns = [h('button', { class: 'btn ghost small', onclick: function () {
+          var name = window.prompt && window.prompt('New name', it.name); if (!name) return;
+          api('PATCH', '/' + kind + 's/' + it.id, { name: name }).then(reloadManage).catch(function (e) { toast(e.message); });
+        } }, 'Rename'), ' ', h('button', { class: 'btn ghost small', onclick: function () {
+          api('PATCH', '/' + kind + 's/' + it.id, { isActive: !it.isActive }).then(reloadManage).catch(function (e) { toast(e.message); });
+        } }, it.isActive ? 'Hide' : 'Show')];
+        if (kind === 'stage') btns.unshift(h('button', { class: 'btn ghost small', title: 'Move left', onclick: function () { move(it, 'up'); } }, '\u2190'), ' ', h('button', { class: 'btn ghost small', title: 'Move right', onclick: function () { move(it, 'down'); } }, '\u2192'), ' ');
+        return h('div', { class: 'mrow' + (it.isActive ? '' : ' off') }, [h('span', { class: 'nm' }, it.name + '  (' + it.customerCount + ')')].concat(btns));
+      });
+      return h('div', { class: 'card' }, [h('h1', {}, title)].concat(rows, [h('div', { style: 'display:flex;gap:8px;margin-top:10px' }, [input, add])]));
+    }
+    function move(it, dir) { api('POST', '/stages/' + it.id + '/move', { direction: dir }).then(reloadManage).catch(function (e) { toast(e.message); }); }
+    w.appendChild(listCard('Stages (board columns, left to right)', state.stages, 'stage'));
+    w.appendChild(listCard('Requirement tags', state.tags, 'tag'));
+  }
+  function reloadManage() { return loadLists().then(function () { renderManage(); fillPipeFilters(); refreshPipeline.sig = ''; return refreshPipeline(); }); }
+
+  // ---------- numbers ----------
+  function renderNumbers() {
+    var body = $('numbersBody'); body.textContent = '';
+    $('numbersEmpty').classList.toggle('hidden', state.numbers.length > 0);
+    $('numbersMode').textContent = state.info.provider === 'mock'
+      ? 'Demo mode: WhatsApp is simulated, so nothing real is sent. Switch to live mode by setting WHATSAPP_PROVIDER=meta.'
+      : state.info.provider === 'baileys'
+        ? 'Live mode: numbers are linked by QR code, like WhatsApp Web.'
+        : 'Live mode: connected to the WhatsApp Business Cloud API.';
+    state.numbers.forEach(function (n) {
+      var actions = state.me.role === 'admin' ? [
+        h('button', { class: 'btn ghost small', onclick: function (ev) { recheck(n, ev.target); } }, 'Re-check'),
+        ' ',
+        h('button', { class: 'btn ghost small', onclick: function () { rename(n); } }, 'Rename'),
+        ' ',
+        h('button', { class: 'btn danger small', onclick: function (ev) { removeNumber(n, ev.target); } }, 'Remove')
+      ] : [];
+      body.appendChild(h('tr', {}, [
+        h('td', {}, n.label), h('td', {}, n.displayPhone), h('td', {}, h('code', {}, n.providerNumberId)),
+        h('td', {}, h('span', { class: 'st ' + n.status }, n.status)), h('td', {}, String(n.conversationCount)), h('td', {}, actions)
+      ]));
+    });
+  }
+  function recheck(n, btn) {
+    btn.disabled = true;
+    api('POST', '/numbers/' + n.id + '/check').then(function (r) {
+      toast(r.ok ? 'Number is working' : 'Problem: ' + r.error); return refreshNumbers().then(renderNumbers);
+    }).catch(function (e) { toast(e.message); }).then(function () { btn.disabled = false; });
+  }
+  function rename(n) {
+    var name = window.prompt && window.prompt('New name for this number', n.label);
+    if (!name) return;
+    api('PATCH', '/numbers/' + n.id, { label: name }).then(function () { return refreshNumbers().then(renderNumbers); }).catch(function (e) { toast(e.message); });
+  }
+  function removeNumber(n, btn) {
+    var chats = n.conversationCount;
+    var msg = 'Remove ' + n.label + ' (' + n.displayPhone + ')?\n\n'
+      + (chats > 0 ? 'This permanently deletes its ' + chats + ' chat' + (chats === 1 ? '' : 's') + ' and all their messages from the CRM. ' : '')
+      + 'If it is linked by QR code it will also be unlinked from WhatsApp. This cannot be undone.';
+    if (!window.confirm(msg)) return;
+    btn.disabled = true;
+    api('DELETE', '/numbers/' + n.id).then(function () {
+      toast('Number removed');
+      // A chat from the removed number may be open in the inbox; close it.
+      state.selId = null; $('threadWrap').classList.add('hidden'); $('empty').classList.remove('hidden'); $('inboxView').classList.remove('hasSel');
+      if ($('fNumber').value === n.id) $('fNumber').value = '';
+      if ($('pNumber').value === n.id) $('pNumber').value = '';
+      loadSessions.sig = '';
+      return Promise.all([refreshNumbers().then(renderNumbers), loadSessions(), refreshAlerts().then(refreshList)]);
+    }).catch(function (e) { toast(e.message); btn.disabled = false; });
+  }
+  function connect() {
+    var m = $('connectMsg'); m.className = 'hidden'; $('connectBtn').disabled = true;
+    api('POST', '/numbers', { label: $('cLabel').value, providerNumberId: $('cId').value.trim() })
+      .then(function (r) {
+        m.className = 'ok-box'; m.setAttribute('style', 'margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--ok-bg);color:var(--ok-ink)');
+        m.textContent = 'Connected: ' + r.number.displayPhone + (r.verifiedName ? ' (' + r.verifiedName + ')' : '');
+        $('cLabel').value = ''; $('cId').value = '';
+        return refreshNumbers().then(renderNumbers);
+      })
+      .catch(function (e) { m.className = 'error'; m.textContent = e.message; })
+      .then(function () { $('connectBtn').disabled = false; });
+  }
+  // ---------- QR linking ----------
+  var SESSION_TEXT = { pairing: 'Waiting for scan', connecting: 'Connecting', connected: 'Connected', reconnecting: 'Reconnecting', disconnected: 'Disconnected', logged_out: 'Unlinked', qr_expired: 'QR expired' };
+  function loadSessions() {
+    if (!state.info || state.info.provider !== 'baileys') return Promise.resolve();
+    return api('GET', '/wa/sessions').then(function (d) {
+      var box = $('qrList'), isAdmin = state.me.role === 'admin';
+      var sig = JSON.stringify(d.sessions.map(function (s) { return [s.id, s.status, s.phone, s.lastError, !!s.qrDataUrl, s.qrDataUrl ? s.qrDataUrl.length : 0]; }));
+      var wasConnected = state.sessions && state.sessions.filter(function (s) { return s.status === 'connected'; }).length;
+      state.sessions = d.sessions;
+      if (sig === loadSessions.sig) return;
+      loadSessions.sig = sig;
+      box.textContent = '';
+      d.sessions.forEach(function (s) {
+        var kids = [h('div', {}, [h('b', {}, s.label), '  ', h('span', { class: 'st ' + (s.status === 'connected' ? 'connected' : 'disconnected') }, SESSION_TEXT[s.status] || s.status), s.phone ? h('span', { class: 'muted' }, '  ' + s.phone) : ''])];
+        if (s.status === 'pairing') kids.push(s.qrDataUrl ? h('img', { src: s.qrDataUrl, alt: 'QR code to scan', style: 'width:220px;height:220px;background:#fff;border-radius:8px;margin-top:8px' }) : h('div', { class: 'muted' }, 'Getting a QR code...'));
+        if (s.lastError) kids.push(h('div', { class: 'muted', style: 'margin-top:4px' }, s.lastError));
+        if (isAdmin) {
+          var btns = [];
+          if (s.status === 'qr_expired' || s.status === 'pairing') btns.push(h('button', { class: 'btn ghost small', onclick: function () { newQr(s); } }, 'New QR'));
+          if (s.status !== 'logged_out') btns.push(' ', h('button', { class: 'btn ghost small', onclick: function () { unlinkSession(s); } }, 'Unlink'));
+          else btns.push(h('button', { class: 'btn ghost small', onclick: function () { removeSession(s); } }, 'Remove'));
+          kids.push(h('div', { style: 'margin-top:8px' }, btns));
+        }
+        box.appendChild(h('div', { style: 'padding:10px;border:1px solid var(--line,#ddd);border-radius:10px' }, kids));
+      });
+      var nowConnected = d.sessions.filter(function (s) { return s.status === 'connected'; }).length;
+      if (nowConnected !== wasConnected) refreshNumbers().then(renderNumbers);
+    }).catch(function () {});
+  }
+  function linkNumber() {
+    var m = $('qrMsg'); m.className = 'hidden'; $('qrLinkBtn').disabled = true;
+    api('POST', '/wa/sessions', { label: $('qLabel').value })
+      .then(function () { $('qLabel').value = ''; loadSessions.sig = ''; return loadSessions(); })
+      .catch(function (e) { m.className = 'error'; m.textContent = e.message; })
+      .then(function () { $('qrLinkBtn').disabled = false; });
+  }
+  function newQr(s) { api('POST', '/wa/sessions/' + s.id + '/qr').then(function () { loadSessions.sig = ''; return loadSessions(); }).catch(function (e) { toast(e.message); }); }
+  function unlinkSession(s) {
+    if (!window.confirm('Unlink ' + s.label + '? The team will stop receiving its messages until it is linked again.')) return;
+    api('DELETE', '/wa/sessions/' + s.id).then(function () { loadSessions.sig = ''; return Promise.all([loadSessions(), refreshNumbers().then(renderNumbers)]); }).catch(function (e) { toast(e.message); });
+  }
+  function removeSession(s) { api('DELETE', '/wa/sessions/' + s.id).then(function () { loadSessions.sig = ''; return loadSessions(); }).catch(function (e) { toast(e.message); }); }
+  function loadSetup() {
+    if (state.me.role !== 'admin') return;
+    api('GET', '/numbers/setup').then(function (s) {
+      $('setupUrl').textContent = location.origin + s.webhookPath;
+      $('setupToken').textContent = s.verifyToken;
+    }).catch(function () {});
+  }
+
+  // ---------- wiring ----------
+  $('loginBtn').addEventListener('click', doLogin);
+  ['email', 'password'].forEach(function (id) { $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); }); });
+  $('logoutBtn').addEventListener('click', function () { api('POST', '/auth/logout').catch(function () {}).then(function () { state.selId = null; showLogin(); }); });
+  $('tabInbox').addEventListener('click', function () { switchTab('inbox'); });
+  $('tabSettings').addEventListener('click', function () { switchTab('settings'); });
+  $('setBtnGeneral').addEventListener('click', function () { showSettingsSection('general'); });
+  $('setBtnNumbers').addEventListener('click', function () { showSettingsSection('numbers'); });
+  $('setBtnRules').addEventListener('click', function () { showSettingsSection('rules'); });
+  $('setBtnTeam').addEventListener('click', function () { showSettingsSection('team'); });
+  $('tmAdd').addEventListener('click', addTeamMember);
+  $('pwSave').addEventListener('click', changePassword);
+  $('tabFollow').addEventListener('click', function () { switchTab('follow'); });
+  $('tabPipeline').addEventListener('click', function () { switchTab('pipeline'); });
+  $('panelBack').addEventListener('click', closePanel);
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closePanel(); });
+  $('custBtn').addEventListener('click', function () { if (state.selCustomerId) openCustomer(state.selCustomerId); });
+  var pipeTimer;
+  $('pSearch').addEventListener('input', function () { clearTimeout(pipeTimer); pipeTimer = setTimeout(function () { refreshPipeline.sig = ''; refreshPipeline(); }, 300); });
+  ['pNumber', 'pTag'].forEach(function (id) { $(id).addEventListener('change', function () { refreshPipeline.sig = ''; refreshPipeline(); }); });
+  $('manageBtn').addEventListener('click', function () {
+    var w = $('manageWrap'), show = w.classList.contains('hidden');
+    w.classList.toggle('hidden', !show); $('board').classList.toggle('hidden', show);
+    $('manageBtn').textContent = show ? 'Back to the board' : 'Manage stages and tags';
+    if (show) loadLists().then(renderManage);
+  });
+  var searchTimer;
+  $('search').addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(refreshList, 300); });
+  $('fNumber').addEventListener('change', refreshList);
+  $('fStatus').addEventListener('change', refreshList);
+  $('sendBtn').addEventListener('click', sendReply);
+  $('resolveBtn').addEventListener('click', toggleResolved);
+  var lastTypingPing = 0;
+  $('text').addEventListener('input', function () {
+    if (!state.selId) return;
+    if (!$('text').value.trim()) { api('DELETE', '/conversations/' + state.selId + '/typing').catch(function () {}); lastTypingPing = 0; return; }
+    if (Date.now() - lastTypingPing < 3000) return;
+    lastTypingPing = Date.now(); api('POST', '/conversations/' + state.selId + '/typing').catch(function () {});
+  });
+  $('text').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply(); } });
+  $('backBtn').addEventListener('click', function () { state.selId = null; $('inboxView').classList.remove('hasSel'); $('threadWrap').classList.add('hidden'); $('empty').classList.remove('hidden'); renderList(); });
+  $('fMine').addEventListener('change', refreshList);
+  $('fAlerts').addEventListener('change', function () { refreshAlerts().then(renderList); });
+  $('tabReply').addEventListener('click', function () { setComposeMode('reply'); });
+  $('noteText').addEventListener('input', updateMentions); $('noteText').addEventListener('click', updateMentions); $('noteText').addEventListener('blur', function () { $('mentionList').classList.add('hidden'); });
+  $('unSave').addEventListener('click', saveUsername);
+  $('tabNote').addEventListener('click', function () { setComposeMode('note'); });
+  $('noteBtn').addEventListener('click', saveNote);
+  $('alertSave').addEventListener('click', saveAlertSettings);
+  $('prioSave').addEventListener('click', savePriorityRules);
+  $('fQueue').addEventListener('change', function () { refreshQueue().then(renderList); });
+  $('bellBtn').addEventListener('click', function () { var p = $('notifPanel'); p.classList.toggle('hidden'); if (!p.classList.contains('hidden')) { renderNotifs(); refreshNotifs(); } });
+  document.addEventListener('click', function (e) { if (!$('bellWrap').contains(e.target)) $('notifPanel').classList.add('hidden'); });
+  $('pMine').addEventListener('change', function () { refreshPipeline.sig = ''; refreshPipeline(); });
+  $('dSend').addEventListener('click', demoSend);
+  $('dDelivered').addEventListener('click', function () { demoStatus('delivered'); });
+  $('dRead').addEventListener('click', function () { demoStatus('read'); });
+  $('connectBtn').addEventListener('click', connect);
+  $('qrLinkBtn').addEventListener('click', linkNumber);
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var txt = $(b.getAttribute('data-copy')).textContent;
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Select the text and copy it manually'); });
+    });
+  });
+
+  // already signed in? (cookie still valid)
+  api('GET', '/auth/me').then(boot).catch(showLogin);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Local database only. Free, runs on your laptop.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lexi
+      POSTGRES_PASSWORD: lexi
+      POSTGRES_DB: lexi
+    ports:
+      - "5432:5432"
+    volumes:
+      - lexi_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lexi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  lexi_pgdata:
